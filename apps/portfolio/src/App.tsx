@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { Link } from 'react-router'
+import kinAppPhoneScreen from './assets/kinapp-phone-screen.webp'
 import './App.css'
 
 type Point = { x: number; y: number }
-type BallKind = 'github' | 'story' | 'notes' | 'x' | 'email'
+type BallKind = 'github' | 'story' | 'x' | 'email'
 
 type Ball = Point & {
   vx: number
@@ -15,9 +18,9 @@ type Ball = Point & {
 }
 
 type Palette = {
+  name: string
   background: string
   foreground: string
-  name: string
 }
 
 type AudioControls = {
@@ -38,12 +41,12 @@ const BALL_LABELS: Partial<Record<BallKind, string>> = {
 }
 
 const PALETTES: Palette[] = [
-  { background: '#00452f', foreground: '#ffe85a', name: 'forest + sun' },
-  { background: '#f3f3f2', foreground: '#df4500', name: 'paper + ember' },
-  { background: '#a9bff3', foreground: '#111515', name: 'sky + ink' },
-  { background: '#111515', foreground: '#ffe85a', name: 'night + sun' },
-  { background: '#df4500', foreground: '#f6f5f3', name: 'ember + paper' },
-  { background: '#ffe85a', foreground: '#00452f', name: 'sun + forest' },
+  { name: 'Tangerine Dream', background: '#f3f3f2', foreground: '#df4500' },
+  { name: 'Canopy Glow', background: '#00452f', foreground: '#ffe85a' },
+  { name: 'Blue Hour', background: '#a9bff3', foreground: '#111515' },
+  { name: 'Midnight Voltage', background: '#111515', foreground: '#ffe85a' },
+  { name: 'Solar Flare', background: '#df4500', foreground: '#f6f5f3' },
+  { name: 'Lemon Grove', background: '#ffe85a', foreground: '#00452f' },
 ]
 
 const STORY_LINES = Array.from(
@@ -64,6 +67,9 @@ const GITHUB_ICON_POSITIONS = [
 ]
 const isSocialGlobe = (kind: BallKind) =>
   kind === 'github' || kind === 'x' || kind === 'email'
+
+const BALL_SIZE_SCALE = 0.75
+const STORY_BALL_SIZE_SCALE = BALL_SIZE_SCALE * 0.9
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value))
@@ -117,12 +123,71 @@ const createSilentAudioUrl = () => {
   return URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))
 }
 
+const torontoTimeFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+
+function TorontoClock() {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    let timeout: number
+    const scheduleUpdate = () => {
+      timeout = window.setTimeout(() => {
+        setNow(new Date())
+        scheduleUpdate()
+      }, 60_000 - (Date.now() % 60_000))
+    }
+
+    scheduleUpdate()
+    return () => window.clearTimeout(timeout)
+  }, [])
+
+  return <time dateTime={now.toISOString()}>{torontoTimeFormat.format(now)}</time>
+}
+
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const themeMenuRef = useRef<HTMLDivElement>(null)
+  const themeToggleRef = useRef<HTMLButtonElement>(null)
   const audioControlsRef = useRef<AudioControls | null>(null)
   const soundEnabledRef = useRef(true)
-  const [paletteIndex, setPaletteIndex] = useState(0)
+  const paletteRef = useRef(PALETTES[0])
   const [soundEnabled, setSoundEnabled] = useState(true)
+  const [selectedPalette, setSelectedPalette] = useState(PALETTES[0])
+  const [themeMenu, setThemeMenu] = useState<'closed' | 'hover' | 'open'>('closed')
+  const themeMenuVisible = themeMenu !== 'closed'
+
+  useEffect(() => {
+    if (!themeMenuVisible) return
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (event.target instanceof Node && !themeMenuRef.current?.contains(event.target)) {
+        setThemeMenu('closed')
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (themeMenuRef.current?.contains(document.activeElement)) themeToggleRef.current?.focus()
+      setThemeMenu('closed')
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePress)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePress)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [themeMenuVisible])
+
+  const selectPalette = (palette: Palette) => {
+    paletteRef.current = palette
+    setSelectedPalette(palette)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.background)
+  }
 
   const toggleSound = () => {
     const enabled = !soundEnabledRef.current
@@ -148,9 +213,6 @@ function App() {
     let height = window.innerHeight
     let dpr = Math.min(window.devicePixelRatio || 1, 2)
     let lastTime = performance.now()
-    let palette = 0
-    let previousPalette = 0
-    let paletteChangedAt = -1000
     let audioContext: AudioContext | null = null
     let mediaUnlock: HTMLAudioElement | null = null
     let mediaUnlockUrl: string | null = null
@@ -162,7 +224,6 @@ function App() {
     let pointerDownAt = 0
     let pointerDownPoint: Point = { x: 0, y: 0 }
     let pointerHistory: Array<Point & { time: number }> = []
-    let lastImpactAt = 0
     let lastSoundAt = 0
     let initialized = false
     let tooltipBall: Ball | null = null
@@ -173,75 +234,42 @@ function App() {
     const clickBounces = new Map<Ball, number>()
 
     const createBalls = () => {
-      const small = clamp(Math.min(width * 0.085, height * 0.13), 62, 142)
-      const medium = small * 1.18
-      const large = clamp(Math.min(width * 0.15, height * 0.23), 120, 238)
-      const floor = height - Math.max(18, height * 0.026)
-      const left = Math.max(small + 20, width * 0.105)
-      const center = width < 720 ? width * 0.5 : width * 0.31
-      const notes = width < 720 ? width * 0.76 : width * 0.555
-      const rightA = width < 720 ? width * 0.72 : width * 0.74
-      const rightB = width < 720 ? width * 0.84 : width * 0.91
+      const small = clamp(Math.min(width * 0.085, height * 0.13), 62, 142) * BALL_SIZE_SCALE
+      const large = clamp(Math.min(width * 0.15, height * 0.23), 120, 238) * STORY_BALL_SIZE_SCALE
+      const gap = 8
+      const inset = clamp(width * 0.025, 12, 32)
+      const floor = height - (width <= 720 ? inset : 44)
+      const emailX = width - inset - small
+      const fitsInRow = 2 * large + 6 * small + 3 * gap + 2 * inset <= width
+      const storyX = emailX - large - small - (fitsInRow ? 4 * small + 3 * gap : gap)
 
       balls = [
         {
-          kind: 'github', x: left, y: floor - small, vx: 0, vy: 0,
+          kind: 'github',
+          x: fitsInRow ? storyX + large + small + gap : storyX,
+          y: floor - small - (fitsInRow ? 0 : 2 * large + gap),
+          vx: 0, vy: 0,
           radius: small, mass: small * small, rotationX: -0.18, rotationY: 0,
         },
         {
-          kind: 'story', x: center, y: floor - large, vx: 0, vy: 0,
+          kind: 'story', x: storyX, y: floor - large, vx: 0, vy: 0,
           radius: large, mass: large * large * 1.18, rotationX: -0.12, rotationY: 0.2,
         },
         {
-          kind: 'notes', x: notes, y: floor - medium, vx: 0, vy: 0,
-          radius: medium, mass: medium * medium, rotationX: 0, rotationY: 0,
-        },
-        {
-          kind: 'x', x: rightA, y: floor - small, vx: 0, vy: 0,
+          kind: 'x',
+          x: fitsInRow ? emailX - 2 * small - gap : emailX,
+          y: floor - small - (fitsInRow ? 0 : 2 * small + gap),
+          vx: 0, vy: 0,
           radius: small, mass: small * small, rotationX: 0, rotationY: 0,
         },
         {
-          kind: 'email', x: rightB, y: floor - small, vx: 0, vy: 0,
+          kind: 'email', x: emailX, y: floor - small, vx: 0, vy: 0,
           radius: small, mass: small * small, rotationX: 0, rotationY: 0,
         },
       ]
       deformations = new Map(
         balls.map((ball) => [ball, { amount: 0, angle: 0 }]),
       )
-
-      if (width < 720) {
-        balls[0].x = width * 0.18
-        balls[0].y = floor - small
-        balls[1].x = width * 0.48
-        balls[1].y = floor - large * 1.02
-        balls[2].x = width * 0.76
-        balls[2].y = floor - medium * 3.1
-        balls[3].x = width * 0.73
-        balls[3].y = floor - small * 1.92
-        balls[4].x = width * 0.83
-        balls[4].y = floor - small * 0.82
-      }
-
-      for (let pass = 0; pass < 8; pass += 1) {
-        for (let i = 0; i < balls.length; i += 1) {
-          for (let j = i + 1; j < balls.length; j += 1) {
-            const a = balls[i]
-            const b = balls[j]
-            const dx = b.x - a.x
-            const dy = b.y - a.y
-            const distance = Math.hypot(dx, dy) || 1
-            const overlap = a.radius + b.radius - distance
-            if (overlap > 0) {
-              const nx = dx / distance
-              const ny = dy / distance
-              a.x -= nx * overlap * 0.5
-              a.y -= ny * overlap * 0.5
-              b.x += nx * overlap * 0.5
-              b.y += ny * overlap * 0.5
-            }
-          }
-        }
-      }
     }
 
     const resize = () => {
@@ -362,26 +390,18 @@ function App() {
 
     audioControlsRef.current = { start: ensureAudio, stop: stopAudio }
 
-    const registerImpact = (strength: number, isBallCollision = false) => {
+    const playCollisionSound = (strength: number) => {
       const now = performance.now()
-      if (strength < 80) return
-      if (isBallCollision && now - lastSoundAt > 55) {
+      if (now - lastSoundAt > 55) {
         lastSoundAt = now
         playImpact(strength)
       }
-      if (now - lastImpactAt < 1250) return
-      lastImpactAt = now
-      previousPalette = palette
-      palette = (palette + 1) % PALETTES.length
-      paletteChangedAt = now
-      setPaletteIndex(palette)
     }
 
     const drawSphere = (
       ball: Ball,
       foreground: string,
       background: string,
-      palettePulse: number,
       now: number,
     ) => {
       const { x, y, radius } = ball
@@ -404,7 +424,7 @@ function App() {
         1 + deformation.amount * 0.62,
       )
       context.rotate(-deformation.angle)
-      context.scale(palettePulse * depthScale, palettePulse * depthScale)
+      context.scale(depthScale, depthScale)
       context.beginPath()
       context.arc(0, 0, radius, 0, Math.PI * 2)
       context.clip()
@@ -499,38 +519,10 @@ function App() {
       } else if (ball.kind === 'x') {
         drawSocialGlobeIcons(() => {
           context.fillStyle = background
-          context.font = '300 17px Arial, sans-serif'
+          context.font = '300 17px Inter, sans-serif'
           context.fillText('𝕏', 9.5, 9.8)
         })
         context.globalAlpha = 1
-      } else if (ball.kind === 'notes') {
-        const iconSize = radius * 0.34
-        const iconLeft = -iconSize * 0.5
-        const iconTop = -radius * 0.63
-        context.save()
-        context.strokeStyle = background
-        context.lineWidth = radius * 0.035
-        context.lineCap = 'round'
-        context.lineJoin = 'round'
-        context.beginPath()
-        context.roundRect(iconLeft, iconTop, iconSize, iconSize, radius * 0.035)
-        context.stroke()
-        ;[0.35, 0.56, 0.77].forEach((line, index) => {
-          context.beginPath()
-          context.moveTo(iconLeft + iconSize * 0.2, iconTop + iconSize * line)
-          context.lineTo(
-            iconLeft + iconSize * (index === 2 ? 0.62 : 0.8),
-            iconTop + iconSize * line,
-          )
-          context.stroke()
-        })
-        context.restore()
-
-        context.fillStyle = background
-        context.font = `400 ${radius * 0.32}px Arial, sans-serif`
-        context.fillText('notes', 0, radius * 0.04)
-        context.font = `500 ${radius * 0.11}px Arial, sans-serif`
-        context.fillText('project', 0, radius * 0.34)
       } else if (ball.kind === 'email') {
         drawSocialGlobeIcons(() => {
           context.strokeStyle = background
@@ -553,7 +545,7 @@ function App() {
           const latitudeCurve = Math.cos(latitude)
           const ringRadius = latitudeCurve * radius
           const fontSize = radius * (0.12 + latitudeCurve * 0.12)
-          context.font = `700 ${fontSize}px Arial, sans-serif`
+          context.font = `700 ${fontSize}px Inter, sans-serif`
           const letterSpacing = fontSize * 0.07
           const separator = '  '
           const source = `${line}${separator}`
@@ -651,7 +643,7 @@ function App() {
     ) => {
       context.save()
       context.globalAlpha = opacity
-      context.font = '600 12px Arial, sans-serif'
+      context.font = '600 12px Inter, sans-serif'
       context.textAlign = 'center'
       context.textBaseline = 'middle'
       const paddingX = 13
@@ -682,18 +674,14 @@ function App() {
       context.restore()
     }
 
+    const getBallAtPointer = () => balls.findLast(
+      (ball) => Math.hypot(pointer.x - ball.x, pointer.y - ball.y) <= ball.radius,
+    ) ?? null
+
     const render = (now: number) => {
       const delta = Math.min((now - lastTime) / 1000, 0.025)
       lastTime = now
-      const transition = clamp((now - paletteChangedAt) / 1200, 0, 1)
-      const ease = transition * transition * (3 - 2 * transition)
-      const palettePulse = 1 + Math.sin(transition * Math.PI) * 0.014
-      const background = mixColor(
-        PALETTES[previousPalette].background, PALETTES[palette].background, ease,
-      )
-      const foreground = mixColor(
-        PALETTES[previousPalette].foreground, PALETTES[palette].foreground, ease,
-      )
+      const { background, foreground } = paletteRef.current
 
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
       context.clearRect(0, 0, width, height)
@@ -794,7 +782,7 @@ function App() {
               deformation.angle = Math.PI / 2
             }
           }
-          if (wallImpact > 145) registerImpact(wallImpact, true)
+          if (wallImpact > 145) playCollisionSound(wallImpact)
         })
 
         for (let i = 0; i < balls.length; i += 1) {
@@ -865,20 +853,16 @@ function App() {
             const lastPairImpact = lastBallImpactAt.get(contactKey) ?? -Infinity
             if (isNewContact && impactSpeed >= 80 && now - lastPairImpact > 900) {
               lastBallImpactAt.set(contactKey, now)
-              registerImpact(impactSpeed, true)
+              playCollisionSound(impactSpeed)
             }
           }
         }
       }
       activeBallContacts = contactsThisFrame
 
-      const hoveredLinkBall = pointerIsInside && !draggedBall
-        ? [...balls].reverse().find(
-          (ball) => BALL_LINKS[ball.kind] &&
-            Math.hypot(pointer.x - ball.x, pointer.y - ball.y) <= ball.radius,
-        ) ?? null
-        : null
-      canvas.classList.toggle('is-link', Boolean(hoveredLinkBall))
+      const hoveredBall = pointerIsInside && !draggedBall ? getBallAtPointer() : null
+      const hoveredLinkBall = hoveredBall && BALL_LINKS[hoveredBall.kind] ? hoveredBall : null
+      canvas.classList.toggle('is-over-ball', Boolean(hoveredBall))
 
       if (hoveredLinkBall) {
         if (tooltipBall !== hoveredLinkBall) {
@@ -891,7 +875,7 @@ function App() {
         if (tooltipOpacity === 0) tooltipBall = null
       }
 
-      balls.forEach((ball) => drawSphere(ball, foreground, background, palettePulse, now))
+      balls.forEach((ball) => drawSphere(ball, foreground, background, now))
       if (tooltipBall && tooltipOpacity > 0) {
         const label = BALL_LABELS[tooltipBall.kind]
         if (label) drawTooltip(tooltipBall, label, foreground, background, tooltipOpacity)
@@ -920,9 +904,7 @@ function App() {
       void ensureAudio()
       pointerIsInside = true
       pointer = getPointer(event)
-      draggedBall = [...balls].reverse().find(
-        (ball) => Math.hypot(pointer.x - ball.x, pointer.y - ball.y) <= ball.radius,
-      ) ?? null
+      draggedBall = getBallAtPointer()
       if (!draggedBall) return
       pointerDownAt = performance.now()
       pointerDownPoint = { ...pointer }
@@ -1013,7 +995,7 @@ function App() {
     }
     const onPointerLeave = () => {
       pointerIsInside = false
-      canvas.classList.remove('is-link')
+      canvas.classList.remove('is-over-ball')
     }
     canvas.addEventListener('pointerenter', onPointerEnter)
     canvas.addEventListener('pointerleave', onPointerLeave)
@@ -1048,43 +1030,107 @@ function App() {
       <canvas
         ref={canvasRef}
         className="physics-stage"
-        aria-label="Interactive portfolio playground with a Notes project ball. Tap the GitHub, X, or email balls to open their links, or drag and throw any ball."
+        aria-label="Interactive portfolio playground. Tap the GitHub, X, or email balls to open their links, or drag and throw any ball."
       />
       <header className="site-header">
-        <div className="wordmark" aria-hidden="true">
-          DESIGNER / DEVELOPER / DESIGN ENGINEER
+        <div className="site-intro">
+          <h1>Hi, I’m Amar <span className="name-pronunciation">(uh-MAR)</span></h1>
+          <p>Frontend, Design &amp; Forward Deployed Engineer</p>
         </div>
-        <button
-          type="button"
-          className="sound-toggle"
-          onClick={toggleSound}
-          aria-label={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
-          aria-pressed={soundEnabled}
-          title={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
-        >
-          {soundEnabled ? (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
-              <path d="m22 9-6 6" />
-              <path d="m16 9 6 6" />
-            </svg>
-          )}
-        </button>
+        <div className="site-controls">
+          <button
+            type="button"
+            className="sound-toggle"
+            onClick={toggleSound}
+            aria-label={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
+          >
+            {soundEnabled ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                <path d="m22 9-6 6" />
+                <path d="m16 9 6 6" />
+              </svg>
+            )}
+          </button>
+          <div
+            className="theme-menu"
+            ref={themeMenuRef}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') {
+                setThemeMenu((current) => current === 'closed' ? 'hover' : current)
+              }
+            }}
+            onPointerLeave={(event) => {
+              if (!event.currentTarget.contains(document.activeElement)) {
+                setThemeMenu((current) => current === 'hover' ? 'closed' : current)
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setThemeMenu('closed')
+            }}
+          >
+            <button
+              ref={themeToggleRef}
+              className="theme-toggle"
+              type="button"
+              aria-expanded={themeMenuVisible}
+              aria-controls="theme-picker"
+              onClick={() => setThemeMenu((current) => current === 'open' ? 'closed' : 'open')}
+            >
+              Themes
+            </button>
+            <div id="theme-picker" className="theme-picker" role="group" aria-label="Color theme" inert={!themeMenuVisible}>
+              {PALETTES.map((palette, index) => (
+                <button
+                  key={palette.name}
+                  type="button"
+                  className="theme-button"
+                  style={{ '--swatch-index': index } as CSSProperties}
+                  aria-label={palette.name}
+                  aria-pressed={palette === selectedPalette}
+                  onClick={() => selectPalette(palette)}
+                >
+                  <span
+                    className="theme-swatch"
+                    aria-hidden="true"
+                    style={{ background: `linear-gradient(135deg, ${palette.foreground} 50%, ${palette.background} 50%)` }}
+                  />
+                  <span className="theme-name" aria-hidden="true">{palette.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </header>
-      <div className="palette-status" aria-live="polite">
-        <span>{String(paletteIndex + 1).padStart(2, '0')}</span>
-        <span className="palette-line" />
-        <span>{PALETTES[paletteIndex].name}</span>
-      </div>
+      <section className="selected-work" aria-labelledby="selected-work-heading">
+        <h2 className="work-heading" id="selected-work-heading">Selected work</h2>
+        <Link
+          className="kinapp-phone-link"
+          to="/work/kinapp"
+          aria-label="KinApp iOS app case study"
+        >
+          <div className="kinapp-phone" aria-hidden="true">
+            <div className="kinapp-phone-display">
+              <div className="kinapp-phone-wallpaper">
+                <img src={kinAppPhoneScreen} alt="" width="560" height="995" />
+              </div>
+              <span className="kinapp-phone-island" />
+            </div>
+          </div>
+        </Link>
+      </section>
       <footer className="site-footer">
-        <span className="text-link">information</span>
-        <span>Toronto · Canada</span>
+        <span>Toronto, Canada</span>
+        <span aria-hidden="true">·</span>
+        <TorontoClock />
       </footer>
     </main>
   )
