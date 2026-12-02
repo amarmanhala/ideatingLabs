@@ -5,7 +5,7 @@ import kinAppPhoneScreen from './assets/kinapp-phone-screen.webp'
 import './App.css'
 
 type Point = { x: number; y: number }
-type BallKind = 'github' | 'story' | 'x' | 'email'
+type BallKind = 'github' | 'story' | 'things' | 'x' | 'email'
 
 type Ball = Point & {
   vx: number
@@ -36,6 +36,7 @@ const BALL_LINKS: Partial<Record<BallKind, string>> = {
 
 const BALL_LABELS: Partial<Record<BallKind, string>> = {
   github: 'GitHub',
+  things: 'Things',
   x: 'X',
   email: 'Email',
 }
@@ -94,6 +95,23 @@ const mixColor = (from: string, to: string, amount: number) => {
   return `rgb(${mix(a.r, b.r)}, ${mix(a.g, b.g)}, ${mix(a.b, b.b)})`
 }
 
+const syncBrowserTheme = (background: string) => {
+  const currentThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  const nextThemeColor = document.createElement('meta')
+
+  nextThemeColor.name = 'theme-color'
+  nextThemeColor.content = background
+
+  if (currentThemeColor) {
+    currentThemeColor.replaceWith(nextThemeColor)
+  } else {
+    document.head.append(nextThemeColor)
+  }
+
+  document.documentElement.style.backgroundColor = background
+  document.body.style.backgroundColor = background
+}
+
 const createSilentAudioUrl = () => {
   const sampleRate = 8000
   const sampleCount = sampleRate / 4
@@ -149,6 +167,76 @@ function TorontoClock() {
   return <time dateTime={now.toISOString()}>{torontoTimeFormat.format(now)}</time>
 }
 
+function VintageCasioWatch() {
+  const braceletLinks = Array.from({ length: 7 }, (_, index) => index)
+
+  return (
+    <svg
+      className="vintage-watch"
+      viewBox="0 0 360 640"
+      role="img"
+      aria-labelledby="watch-title watch-description"
+    >
+      <title id="watch-title">Vintage silver Casio digital watch</title>
+      <desc id="watch-description">
+        A stainless steel digital Casio watch with a rectangular black face and silver bracelet.
+      </desc>
+      <defs>
+        <linearGradient id="watch-steel" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#8e9497" />
+          <stop offset="0.18" stopColor="#eef0ef" />
+          <stop offset="0.5" stopColor="#aeb3b5" />
+          <stop offset="0.82" stopColor="#f7f8f7" />
+          <stop offset="1" stopColor="#858b8e" />
+        </linearGradient>
+        <linearGradient id="watch-screen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#c8d0bd" />
+          <stop offset="1" stopColor="#aeb9a6" />
+        </linearGradient>
+        <filter id="watch-shadow" x="-30%" y="-20%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="14" stdDeviation="13" floodColor="#000" floodOpacity="0.2" />
+        </filter>
+      </defs>
+
+      <g fill="url(#watch-steel)" stroke="#747a7d" strokeWidth="2">
+        <path d="M126 12h108l-10 190h-88L126 12Z" />
+        <path d="M136 438h88l10 190H126l10-190Z" />
+        {braceletLinks.map((link) => (
+          <g key={`top-${link}`}>
+            <path d={`M${132 + link} ${28 + link * 23}h${96 - link * 2}l-2 17h-${92 - link * 2}Z`} />
+            <line x1="180" y1={30 + link * 23} x2="180" y2={43 + link * 23} opacity="0.45" />
+          </g>
+        ))}
+        {braceletLinks.map((link) => (
+          <g key={`bottom-${link}`}>
+            <path d={`M${138 - link} ${457 + link * 23}h${84 + link * 2}l2 17h-${88 + link * 2}Z`} />
+            <line x1="180" y1={460 + link * 23} x2="180" y2={473 + link * 23} opacity="0.45" />
+          </g>
+        ))}
+      </g>
+
+      <g filter="url(#watch-shadow)">
+        <path
+          d="M102 176c4-18 18-29 37-29h82c19 0 33 11 37 29l17 45v174l-17 45c-4 18-18 29-37 29h-82c-19 0-33-11-37-29l-17-45V221l17-45Z"
+          fill="url(#watch-steel)"
+          stroke="#656a6d"
+          strokeWidth="3"
+        />
+        <rect x="105" y="187" width="150" height="238" rx="12" fill="#17191a" stroke="#5d6264" strokeWidth="3" />
+        <text x="180" y="214" fill="#f2f2ef" fontFamily="Inter, sans-serif" fontSize="16" fontWeight="700" textAnchor="middle" letterSpacing="2">CASIO</text>
+        <text x="180" y="233" fill="#bfc4c4" fontFamily="Inter, sans-serif" fontSize="7" textAnchor="middle" letterSpacing="1.5">ALARM CHRONOGRAPH</text>
+        <rect x="121" y="249" width="118" height="93" rx="4" fill="url(#watch-screen)" stroke="#676d68" strokeWidth="4" />
+        <text x="132" y="271" fill="#202521" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700">SU</text>
+        <text x="226" y="271" fill="#202521" fontFamily="Inter, sans-serif" fontSize="10" fontWeight="700" textAnchor="end">16</text>
+        <text x="180" y="320" fill="#171b18" fontFamily="monospace" fontSize="50" fontWeight="700" textAnchor="middle" letterSpacing="-4">10:58</text>
+        <text x="180" y="367" fill="#e6e7e3" fontFamily="Inter, sans-serif" fontSize="8" textAnchor="middle" letterSpacing="1.8">WATER RESIST</text>
+        <circle cx="116" cy="390" r="4" fill="#d04b3d" />
+        <text x="180" y="397" fill="#aeb3b3" fontFamily="Inter, sans-serif" fontSize="7" textAnchor="middle" letterSpacing="1.2">LIGHT · MODE · START</text>
+      </g>
+    </svg>
+  )
+}
+
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const themeMenuRef = useRef<HTMLDivElement>(null)
@@ -159,6 +247,7 @@ function App() {
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [selectedPalette, setSelectedPalette] = useState(PALETTES[0])
   const [themeMenu, setThemeMenu] = useState<'closed' | 'hover' | 'open'>('closed')
+  const [thingsOpen, setThingsOpen] = useState(false)
   const themeMenuVisible = themeMenu !== 'closed'
 
   useEffect(() => {
@@ -186,8 +275,23 @@ function App() {
   const selectPalette = (palette: Palette) => {
     paletteRef.current = palette
     setSelectedPalette(palette)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.background)
   }
+
+  useEffect(() => {
+    syncBrowserTheme(thingsOpen ? '#ffffff' : selectedPalette.background)
+  }, [selectedPalette, thingsOpen])
+
+  useEffect(() => () => syncBrowserTheme(PALETTES[0].background), [])
+
+  useEffect(() => {
+    if (!thingsOpen) return
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setThingsOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [thingsOpen])
 
   const toggleSound = () => {
     const enabled = !soundEnabledRef.current
@@ -254,6 +358,13 @@ function App() {
         {
           kind: 'story', x: storyX, y: floor - large, vx: 0, vy: 0,
           radius: large, mass: large * large * 1.18, rotationX: -0.12, rotationY: 0.2,
+        },
+        {
+          kind: 'things',
+          x: emailX,
+          y: Math.max(small, floor - (fitsInRow ? 3 : 5) * small - (fitsInRow ? gap : 2 * gap)),
+          vx: 0, vy: 0,
+          radius: small, mass: small * small, rotationX: 0, rotationY: 0,
         },
         {
           kind: 'x',
@@ -504,7 +615,7 @@ function App() {
             0,
           )
           context.translate(-9.5, -9.5)
-          context.globalAlpha = zAfterX ** 0.55
+          context.globalAlpha = 1
           drawIcon()
           context.restore()
         })
@@ -523,6 +634,12 @@ function App() {
           context.fillText('𝕏', 9.5, 9.8)
         })
         context.globalAlpha = 1
+      } else if (ball.kind === 'things') {
+        context.fillStyle = background
+        context.font = `600 ${radius * 0.25}px Inter, sans-serif`
+        context.fillText('things', 0, -radius * 0.025)
+        context.font = `500 ${radius * 0.1}px Inter, sans-serif`
+        context.fillText('collection', 0, radius * 0.25)
       } else if (ball.kind === 'email') {
         drawSocialGlobeIcons(() => {
           context.strokeStyle = background
@@ -861,7 +978,7 @@ function App() {
       activeBallContacts = contactsThisFrame
 
       const hoveredBall = pointerIsInside && !draggedBall ? getBallAtPointer() : null
-      const hoveredLinkBall = hoveredBall && BALL_LINKS[hoveredBall.kind] ? hoveredBall : null
+      const hoveredLinkBall = hoveredBall && BALL_LABELS[hoveredBall.kind] ? hoveredBall : null
       canvas.classList.toggle('is-over-ball', Boolean(hoveredBall))
 
       if (hoveredLinkBall) {
@@ -890,7 +1007,11 @@ function App() {
       ball.y = clamp(ball.y, ball.radius, height - ball.radius)
     }
 
-    const openBallLink = (ball: Ball) => {
+    const activateBall = (ball: Ball) => {
+      if (ball.kind === 'things') {
+        setThingsOpen(true)
+        return
+      }
       const href = BALL_LINKS[ball.kind]
       if (!href) return
       const link = document.createElement('a')
@@ -941,7 +1062,7 @@ function App() {
         void ensureAudio().then((ready) => {
           if (ready) playImpact(140)
         })
-        openBallLink(releasedBall)
+        activateBall(releasedBall)
       } else {
         const velocitySamples = [
           ...pointerHistory.filter((sample) => now - sample.time <= 110),
@@ -1030,8 +1151,33 @@ function App() {
       <canvas
         ref={canvasRef}
         className="physics-stage"
-        aria-label="Interactive portfolio playground. Tap the GitHub, X, or email balls to open their links, or drag and throw any ball."
+        aria-label="Interactive portfolio playground. Tap Things to view the collection. Tap the GitHub, X, or email balls to open their links, or drag and throw any ball."
       />
+      {thingsOpen && (
+        <section
+          className="things-view"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="things-title"
+        >
+          <button
+            type="button"
+            className="things-close"
+            onClick={() => setThingsOpen(false)}
+            autoFocus
+          >
+            close
+          </button>
+          <div className="things-heading">
+            <span>things / 01</span>
+            <h1 id="things-title">Vintage Casio</h1>
+          </div>
+          <figure className="watch-figure">
+            <VintageCasioWatch />
+            <figcaption>Vintage Casio digital watch</figcaption>
+          </figure>
+        </section>
+      )}
       <header className="site-header">
         <div className="site-intro">
           <h1>Hi, I’m Amar <span className="name-pronunciation">(uh-MAR)</span></h1>
