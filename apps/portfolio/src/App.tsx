@@ -32,7 +32,7 @@ type Palette = {
 }
 
 type AudioControls = {
-  start: () => Promise<boolean>
+  start: () => void
   stop: () => void
 }
 
@@ -151,44 +151,13 @@ const createSilentAudioUrl = () => {
   return URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))
 }
 
-const torontoTimeFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Toronto',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZoneName: 'short',
-})
-
-function TorontoClock() {
-  const [now, setNow] = useState<Date>()
-
-  useEffect(() => {
-    let timeout: number
-    const scheduleUpdate = () => {
-      timeout = window.setTimeout(() => {
-        setNow(new Date())
-        scheduleUpdate()
-      }, 60_000 - (Date.now() % 60_000))
-    }
-
-    setNow(new Date())
-    scheduleUpdate()
-    return () => window.clearTimeout(timeout)
-  }, [])
-
-  return now && (
-    <>
-      <span aria-hidden="true">·</span>
-      <time dateTime={now.toISOString()}>{torontoTimeFormat.format(now)}</time>
-    </>
-  )
-}
-
 function App() {
   const { pathname, key } = useLocation()
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   const showingAbout = pathname === '/about' || pathname === '/about/'
   const activePanel: SectionBallKind = showingAbout ? 'about' : 'projects'
+  const shellRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const themeMenuRef = useRef<HTMLDivElement>(null)
   const themeToggleRef = useRef<HTMLButtonElement>(null)
@@ -204,6 +173,33 @@ function App() {
   const themeMenuVisible = themeMenu !== 'closed'
 
   useEffect(() => { navigateRef.current = navigate }, [navigate])
+
+  useEffect(() => {
+    const shell = shellRef.current
+    if (!shell) return
+
+    const syncSelection = () => {
+      const selection = document.getSelection()
+      const hasSelection = Boolean(selection && !selection.isCollapsed &&
+        (shell.contains(selection.anchorNode) || shell.contains(selection.focusNode)))
+      shell.toggleAttribute('data-selecting', hasSelection)
+    }
+
+    const clearSelectionOnOutsidePress = (event: PointerEvent) => {
+      if (event.button !== 0 || !shell.hasAttribute('data-selecting')) return
+      if (event.target instanceof Element &&
+        event.target.closest('.site-intro h1, .site-intro p, .work-heading, .about-copy, .project-phone-label')) return
+      document.getSelection()?.removeAllRanges()
+    }
+
+    document.addEventListener('selectionchange', syncSelection)
+    document.addEventListener('pointerdown', clearSelectionOnOutsidePress, true)
+    syncSelection()
+    return () => {
+      document.removeEventListener('selectionchange', syncSelection)
+      document.removeEventListener('pointerdown', clearSelectionOnOutsidePress, true)
+    }
+  }, [])
 
   useEffect(() => {
     activePanelRef.current = activePanel
@@ -261,7 +257,7 @@ function App() {
     soundEnabledRef.current = enabled
     setSoundEnabled(enabled)
     if (enabled) {
-      void audioControlsRef.current?.start()
+      audioControlsRef.current?.start()
     } else {
       audioControlsRef.current?.stop()
     }
@@ -281,8 +277,13 @@ function App() {
     let dpr = Math.min(window.devicePixelRatio || 1, 2)
     let lastTime = performance.now()
     let audioContext: AudioContext | null = null
+    let audioResumePending = false
+    let clickSoundPending = false
+    let unlockSource: AudioBufferSourceNode | null = null
+    let impactCompressor: DynamicsCompressorNode | null = null
     let mediaUnlock: HTMLAudioElement | null = null
     let mediaUnlockUrl: string | null = null
+    let mediaPlayPending = false
     let balls: Ball[] = []
     let draggedBall: Ball | null = null
     let pointer: Point = { x: 0, y: 0 }
@@ -370,8 +371,20 @@ function App() {
       }
     }
 
-    const ensureAudio = (): Promise<boolean> => {
-      if (!soundEnabledRef.current) return Promise.resolve(false)
+    const ensureAudio = (playClick = false) => {
+      if (!soundEnabledRef.current) return
+
+      if (!audioContext) {
+        const AudioContextConstructor = window.AudioContext ||
+          (window as typeof window & {
+            webkitAudioContext?: typeof AudioContext
+          }).webkitAudioContext
+        if (!AudioContextConstructor) return
+        audioContext = new AudioContextConstructor()
+      }
+
+      const contextToResume = audioContext
+      if (contextToResume.state === 'closed') return
 
       if (!mediaUnlock) {
         mediaUnlockUrl = createSilentAudioUrl()
@@ -380,60 +393,66 @@ function App() {
         mediaUnlock.preload = 'auto'
         mediaUnlock.setAttribute('playsinline', '')
       }
-      const mediaReady = mediaUnlock.play().catch(() => undefined)
-
-      if (!audioContext) {
-        const AudioContextConstructor = window.AudioContext ||
-          (window as typeof window & {
-            webkitAudioContext?: typeof AudioContext
-          }).webkitAudioContext
-        if (!AudioContextConstructor) return Promise.resolve(false)
-        audioContext = new AudioContextConstructor()
+      if (mediaUnlock.paused && !mediaPlayPending) {
+        mediaPlayPending = true
+        void mediaUnlock.play().catch(() => undefined).finally(() => {
+          mediaPlayPending = false
+        })
       }
 
-      if (audioContext.state === 'closed') return Promise.resolve(false)
+      if (contextToResume.state === 'running') {
+        if (playClick) playImpact(140)
+        return
+      }
+
+      clickSoundPending ||= playClick
+      if (audioResumePending) return
+      audioResumePending = true
 
       // iOS Safari will often create a suspended context until audio is
       // started inside the same user gesture. A silent source unlocks the
       // output route without adding an audible click.
-      const unlockSource = audioContext.createBufferSource()
-      unlockSource.buffer = audioContext.createBuffer(
-        1,
-        1,
-        audioContext.sampleRate,
-      )
-      unlockSource.connect(audioContext.destination)
-      unlockSource.start(0)
-
-      if (audioContext.state === 'running') {
-        return mediaReady.then(() => true)
+      if (!unlockSource) {
+        const source = contextToResume.createBufferSource()
+        unlockSource = source
+        source.buffer = contextToResume.createBuffer(1, 1, contextToResume.sampleRate)
+        source.connect(contextToResume.destination)
+        source.onended = () => {
+          source.disconnect()
+          unlockSource = null
+        }
+        source.start(0)
       }
 
-      const contextToResume = audioContext
-      const contextReady = contextToResume.resume()
-        .then(() => true)
-        .catch(() => false)
-
-      return Promise.all([mediaReady, contextReady])
-        .then(([, resumed]) => {
-          return resumed && contextToResume.state === 'running'
+      void contextToResume.resume()
+        .then(() => {
+          if (audioContext !== contextToResume) return
+          if (!soundEnabledRef.current) return contextToResume.suspend()
+          if (clickSoundPending) playImpact(140)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          audioResumePending = false
+          clickSoundPending = false
         })
     }
 
     const playImpact = (strength: number) => {
-      if (!soundEnabledRef.current || !audioContext || audioContext.state !== 'running') return
-      const now = audioContext.currentTime
+      const audio = audioContext
+      if (!soundEnabledRef.current || !audio || audio.state !== 'running') return
+      const now = audio.currentTime
       const volume = clamp(strength / 1800, 0.018, 0.12)
       const hardness = 0.98 + Math.random() * 0.04
-      const master = audioContext.createGain()
-      const compressor = audioContext.createDynamicsCompressor()
-      master.gain.value = 1
-      compressor.threshold.value = -18
-      compressor.knee.value = 7
-      compressor.ratio.value = 5
-      compressor.attack.value = 0.001
-      compressor.release.value = 0.05
-      master.connect(compressor).connect(audioContext.destination)
+      if (!impactCompressor) {
+        impactCompressor = audio.createDynamicsCompressor()
+        impactCompressor.threshold.value = -18
+        impactCompressor.knee.value = 7
+        impactCompressor.ratio.value = 5
+        impactCompressor.attack.value = 0.001
+        impactCompressor.release.value = 0.05
+        impactCompressor.connect(audio.destination)
+      }
+      const output = impactCompressor
 
       // A round, two-ball "clack": less attack and less high-frequency energy
       // than the sharp crack produced by a cue tip striking the cue ball.
@@ -443,8 +462,8 @@ function App() {
         { frequency: 1580, level: 0.12, decay: 0.018, wave: 'sine' as OscillatorType },
       ]
       resonances.forEach(({ frequency, level, decay, wave }) => {
-        const oscillator = audioContext!.createOscillator()
-        const gain = audioContext!.createGain()
+        const oscillator = audio.createOscillator()
+        const gain = audio.createGain()
         oscillator.type = wave
         oscillator.frequency.setValueAtTime(frequency * hardness, now)
         oscillator.frequency.exponentialRampToValueAtTime(
@@ -454,16 +473,20 @@ function App() {
         gain.gain.setValueAtTime(0.0001, now)
         gain.gain.exponentialRampToValueAtTime(volume * level, now + 0.0024)
         gain.gain.exponentialRampToValueAtTime(0.0001, now + decay)
-        oscillator.connect(gain).connect(master)
+        oscillator.connect(gain).connect(output)
+        oscillator.onended = () => {
+          oscillator.disconnect()
+          gain.disconnect()
+        }
         oscillator.start(now)
         oscillator.stop(now + decay + 0.008)
       })
-
     }
 
     const stopAudio = () => {
+      clickSoundPending = false
       if (mediaUnlock) mediaUnlock.pause()
-      if (audioContext?.state === 'running') void audioContext.suspend()
+      if (audioContext?.state === 'running') void audioContext.suspend().catch(() => undefined)
     }
 
     audioControlsRef.current = { start: ensureAudio, stop: stopAudio }
@@ -990,7 +1013,7 @@ function App() {
     }
 
     const onPointerDown = (event: PointerEvent) => {
-      void ensureAudio()
+      if (event.pointerType === 'mouse' && event.button === 0) ensureAudio()
       pointerIsInside = true
       pointer = getPointer(event)
       draggedBall = getBallAtPointer()
@@ -1027,11 +1050,10 @@ function App() {
         clickBounces.set(releasedBall, now)
         releasedBall.vx *= 0.35
         releasedBall.vy = Math.min(releasedBall.vy, 0) - Math.min(145, releasedBall.radius * 1.05)
-        void ensureAudio().then((ready) => {
-          if (ready) playImpact(140)
-        })
+        ensureAudio(true)
         activateBall(releasedBall)
       } else {
+        if (event.type === 'pointerup') ensureAudio()
         const velocitySamples = [
           ...pointerHistory.filter((sample) => now - sample.time <= 110),
           { ...pointer, time: now },
@@ -1088,7 +1110,7 @@ function App() {
     }
     canvas.addEventListener('pointerenter', onPointerEnter)
     canvas.addEventListener('pointerleave', onPointerLeave)
-    const onAudioGesture = () => { void ensureAudio() }
+    const onAudioGesture = () => ensureAudio()
     canvas.addEventListener('click', onAudioGesture)
     frame = requestAnimationFrame(render)
 
@@ -1108,9 +1130,20 @@ function App() {
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('click', onAudioGesture)
       audioControlsRef.current = null
-      if (mediaUnlock) mediaUnlock.pause()
+      if (mediaUnlock) {
+        mediaUnlock.pause()
+        mediaUnlock.removeAttribute('src')
+        mediaUnlock.load()
+      }
       if (mediaUnlockUrl) URL.revokeObjectURL(mediaUnlockUrl)
-      if (audioContext) void audioContext.close()
+      if (unlockSource) {
+        unlockSource.onended = null
+        unlockSource.disconnect()
+      }
+      impactCompressor?.disconnect()
+      const closingContext = audioContext
+      audioContext = null
+      if (closingContext) void closingContext.close().catch(() => undefined)
     }
   }, [])
 
@@ -1118,6 +1151,10 @@ function App() {
     <main
       className={showingAbout ? 'portfolio-shell portfolio-shell--about' : 'portfolio-shell'}
       data-theme={selectedPalette.name}
+      ref={shellRef}
+      style={{
+        '--selection-background': selectedPalette.foreground,
+      } as CSSProperties}
     >
       <canvas
         ref={canvasRef}
@@ -1242,10 +1279,6 @@ function App() {
           ))}
         </div>}
       </section>
-      <footer className="site-footer">
-        <span>Toronto, Ontario, Canada</span>
-        <TorontoClock />
-      </footer>
     </main>
   )
 }

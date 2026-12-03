@@ -16,6 +16,28 @@
 
 .portfolio-shell[data-theme='Solar Flare'] {
   --portfolio-text-blend: normal;
+  --selection-highlight: #a13200;
+}
+
+.portfolio-shell[data-theme='Tangerine Dream'] {
+  --selection-highlight: #ce3f00;
+}
+
+.portfolio-shell:is([data-theme='Canopy Glow'], [data-theme='Midnight Voltage']) {
+  --selection-highlight: #786200;
+}
+
+.portfolio-shell[data-selecting] {
+  --portfolio-text-blend: normal;
+}
+
+.portfolio-shell[data-selecting][data-theme='Tangerine Dream'] {
+  --portfolio-text-color: #111515;
+}
+
+.portfolio-shell ::selection {
+  background-color: var(--selection-highlight, var(--selection-background));
+  color: #fff;
 }
 
 .physics-stage {
@@ -37,35 +59,16 @@
 .theme-toggle,
 .work-heading,
 .about-copy,
-.project-phone-label,
-.site-footer {
+.project-phone-label {
   z-index: 2;
-  color: white;
+  color: var(--portfolio-text-color, white);
   mix-blend-mode: var(--portfolio-text-blend, difference);
   pointer-events: none;
 }
 
-.site-footer {
-  position: fixed;
-  inset-inline-start: max(var(--page-gutter), calc(env(safe-area-inset-left) + 20px));
-  bottom: max(clamp(18px, 2.3vw, 34px), calc(env(safe-area-inset-bottom) + 12px));
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: clamp(0.6rem, 0.68vw, 0.74rem);
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.site-footer time { font-variant-numeric: tabular-nums; }
-
 .site-intro h1,
 .site-intro p,
-.work-heading,
-.site-footer {
+.work-heading {
   width: fit-content;
   pointer-events: auto;
   user-select: text;
@@ -122,6 +125,9 @@
     max(var(--page-gutter), calc(env(safe-area-inset-right) + 20px));
   pointer-events: none;
 }
+
+/* The panel receives focus for screen readers when its content changes. */
+.selected-work:focus { outline: none; }
 
 .selected-work--about {
   justify-content: flex-start;
