@@ -1,6 +1,5 @@
 import kinAppIcon from './assets/kinapp-icon.png'
 import kinAppPhoneScreen from './assets/kinapp-phone-screen.webp'
-import kinAppArticle from './case-studies/kinapp.md?raw'
 
 export type CaseStudyScreen = { src: string; alt: string }
 
@@ -14,7 +13,7 @@ export type Project = {
   caseStudy: {
     title: string
     summary: string
-    markdown: string
+    articleFile: string
     sectionScreens?: Partial<Record<string, CaseStudyScreen[]>>
   }
 }
@@ -30,7 +29,7 @@ export const projects: readonly Project[] = [
     caseStudy: {
       title: 'A clock for the city you call home',
       summary: 'Designing and building KinApp, an iPhone clock and reminder app for people whose lives span time zones.',
-      markdown: kinAppArticle,
+      articleFile: 'kinapp.md',
       sectionScreens: {
         screens: [
           { src: '/case-studies/kinapp/screen-2145.webp', alt: 'KinApp launch screen' },

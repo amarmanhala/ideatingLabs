@@ -36,11 +36,18 @@ const markdownOptions = {
   overrides: { img: ArticleImage },
 }
 
+const articles = import.meta.glob<string>('./case-studies/*.md', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+})
+
 export default function ProjectCaseStudy({ project }: { project: Project }) {
   const scrollRef = useRef<HTMLElement>(null)
   const [activeSection, setActiveSection] = useState<string>()
   const { hash } = useLocation()
-  const { title, summary, markdown, sectionScreens } = project.caseStudy
+  const { title, summary, articleFile, sectionScreens } = project.caseStudy
+  const markdown = articles[`./case-studies/${articleFile}`]
   const { intro, sections } = splitSections(markdown)
 
   useEffect(() => {

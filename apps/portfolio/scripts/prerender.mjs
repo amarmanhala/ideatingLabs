@@ -5,12 +5,22 @@ import { pagePaths, renderPage, siteOrigin } from '../dist-ssr/prerender.js'
 
 const outDir = fileURLToPath(new URL('../dist/', import.meta.url))
 const template = await readFile(join(outDir, 'index.html'), 'utf8')
+const manifest = JSON.parse(await readFile(join(outDir, '.vite/manifest.json'), 'utf8'))
+const caseStudy = manifest['src/ProjectCaseStudy.tsx']
 const headMarker = '<!--portfolio-head-->'
 const emptyRoot = '<div id="root"></div>'
 
 if (!template.includes(headMarker) || !template.includes(emptyRoot)) {
   throw new Error('The built index is missing its prerender markers.')
 }
+if (!caseStudy?.file || !caseStudy.css?.length) {
+  throw new Error('The built case study chunk or its stylesheet is missing.')
+}
+
+const caseStudyAssets = [
+  ...caseStudy.css.map((file) => `<link rel="stylesheet" href="/${file}">`),
+  `<link rel="modulepreload" href="/${caseStudy.file}">`,
+].join('\n    ')
 
 for (const path of pagePaths) {
   const rendered = renderPage(path)
@@ -18,7 +28,7 @@ for (const path of pagePaths) {
   if (rootStart === -1) throw new Error(`No rendered root for ${path}`)
 
   const html = template
-    .replace(headMarker, () => rendered.slice(0, rootStart))
+    .replace(headMarker, () => `${rendered.slice(0, rootStart)}${path.startsWith('/work/') ? caseStudyAssets : ''}`)
     .replace(emptyRoot, () => rendered.slice(rootStart))
   const target = join(outDir, path, 'index.html')
   await mkdir(dirname(target), { recursive: true })

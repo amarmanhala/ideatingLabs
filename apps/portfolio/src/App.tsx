@@ -300,6 +300,12 @@ function App() {
     let activeBallContacts = new Set<string>()
     const lastBallImpactAt = new Map<string, number>()
     const clickBounces = new Map<Ball, number>()
+    const ballShading = new Map<Ball, {
+      color: string
+      surface: CanvasGradient
+      edge: CanvasGradient
+      shine: CanvasGradient
+    }>()
 
     const createBalls = () => {
       const small = clamp(Math.min(width * 0.085, height * 0.13), 62, 142) * SOCIAL_BALL_SIZE_SCALE
@@ -499,6 +505,38 @@ function App() {
       }
     }
 
+    const getBallShading = (ball: Ball, color: string) => {
+      const cached = ballShading.get(ball)
+      if (cached?.color === color) return cached
+
+      const { radius } = ball
+      const isStoryBall = ball.kind === 'story'
+      const surface = context.createRadialGradient(
+        -radius * 0.38, -radius * 0.46, radius * 0.035,
+        radius * 0.08, radius * 0.08, radius * 1.08,
+      )
+      surface.addColorStop(0, mixColor(color, '#ffffff', isStoryBall ? 0.018 : 0.055))
+      surface.addColorStop(0.42, color)
+      surface.addColorStop(0.78, mixColor(color, '#000000', isStoryBall ? 0.011 : 0.025))
+      surface.addColorStop(1, mixColor(color, '#000000', isStoryBall ? 0.028 : 0.075))
+
+      const edge = cached?.edge ?? context.createRadialGradient(0, 0, radius * 0.5, 0, 0, radius)
+      const shine = cached?.shine ?? context.createRadialGradient(
+        -radius * 0.42, -radius * 0.5, 0, -radius * 0.4, -radius * 0.48, radius * 0.55,
+      )
+      if (!cached) {
+        edge.addColorStop(0, 'rgba(0,0,0,0)')
+        edge.addColorStop(0.76, 'rgba(0,0,0,0.015)')
+        edge.addColorStop(1, `rgba(0,0,0,${isStoryBall ? 0.025 : 0.095})`)
+        shine.addColorStop(0, `rgba(255,255,255,${isStoryBall ? 0.025 : 0.07})`)
+        shine.addColorStop(1, 'rgba(255,255,255,0)')
+      }
+
+      const shading = { color, surface, edge, shine }
+      ballShading.set(ball, shading)
+      return shading
+    }
+
     const drawSphere = (
       ball: Ball,
       foreground: string,
@@ -534,24 +572,8 @@ function App() {
       const isStoryBall = ball.kind === 'story'
       const isSelected = ball.kind === activePanelRef.current
       const baseColor = isSelected ? BLUE_HOUR.foreground : isStoryBall ? background : foreground
-      {
-        const highlight = isStoryBall ? 0.018 : 0.055
-        const midShadow = isStoryBall ? 0.011 : 0.025
-        const edgeShadow = isStoryBall ? 0.028 : 0.075
-        const body = context.createRadialGradient(
-          -radius * 0.38,
-          -radius * 0.46,
-          radius * 0.035,
-          radius * 0.08,
-          radius * 0.08,
-          radius * 1.08,
-        )
-        body.addColorStop(0, mixColor(baseColor, '#ffffff', highlight))
-        body.addColorStop(0.42, baseColor)
-        body.addColorStop(0.78, mixColor(baseColor, '#000000', midShadow))
-        body.addColorStop(1, mixColor(baseColor, '#000000', edgeShadow))
-        context.fillStyle = body
-      }
+      const shading = getBallShading(ball, baseColor)
+      context.fillStyle = shading.surface
       context.fillRect(-radius, -radius, radius * 2, radius * 2)
       context.fillStyle = isStoryBall ? foreground : background
       context.textAlign = 'center'
@@ -712,29 +734,10 @@ function App() {
         context.globalAlpha = 1
       }
 
-      {
-        const edgeOpacity = isStoryBall ? 0.025 : 0.095
-        const specularOpacity = isStoryBall ? 0.025 : 0.07
-        const edgeFalloff = context.createRadialGradient(0, 0, radius * 0.5, 0, 0, radius)
-        edgeFalloff.addColorStop(0, 'rgba(0,0,0,0)')
-        edgeFalloff.addColorStop(0.76, 'rgba(0,0,0,0.015)')
-        edgeFalloff.addColorStop(1, `rgba(0,0,0,${edgeOpacity})`)
-        context.fillStyle = edgeFalloff
-        context.fillRect(-radius, -radius, radius * 2, radius * 2)
-
-        const specular = context.createRadialGradient(
-          -radius * 0.42,
-          -radius * 0.5,
-          0,
-          -radius * 0.4,
-          -radius * 0.48,
-          radius * 0.55,
-        )
-        specular.addColorStop(0, `rgba(255,255,255,${specularOpacity})`)
-        specular.addColorStop(1, 'rgba(255,255,255,0)')
-        context.fillStyle = specular
-        context.fillRect(-radius, -radius, radius * 2, radius * 2)
-      }
+      context.fillStyle = shading.edge
+      context.fillRect(-radius, -radius, radius * 2, radius * 2)
+      context.fillStyle = shading.shine
+      context.fillRect(-radius, -radius, radius * 2, radius * 2)
       if (isSelected && ball.kind === 'projects' && background === BLUE_HOUR.foreground) {
         context.beginPath()
         context.arc(0, 0, radius - 0.75, 0, Math.PI * 2)
@@ -795,7 +798,6 @@ function App() {
       const { background, foreground } = paletteRef.current
 
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
-      context.clearRect(0, 0, width, height)
       context.fillStyle = background
       context.fillRect(0, 0, width, height)
 
@@ -1269,7 +1271,7 @@ function App() {
                     className="project-phone-wallpaper"
                     style={{ '--project-screen': `url("${project.screen.src}")` } as CSSProperties}
                   >
-                    <img {...project.screen} alt="" />
+                    <img {...project.screen} alt="" fetchPriority="high" />
                   </div>
                   <span className="project-phone-island" />
                 </div>
