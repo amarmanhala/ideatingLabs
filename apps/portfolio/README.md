@@ -1,5 +1,11 @@
 # React + TypeScript + Vite
 
+## Portfolio deployment
+
+Run `npm run build` from this app directory and publish `dist/`. The build renders the homepage, About page, and project case studies as HTML and generates `robots.txt` and `sitemap.xml` in the same directory. Serve the generated directory index files for direct page requests.
+
+The canonical origin defaults to `https://www.amarpreet.xyz`. Set `VITE_SITE_URL` at build time if the production domain changes. After deployment, submit `/sitemap.xml` in Google Search Console to help Google discover the pages.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

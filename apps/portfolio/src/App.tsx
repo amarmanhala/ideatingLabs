@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { projects } from './projects'
 import './App.css'
 
@@ -9,6 +9,8 @@ const SECTION_BALLS = {
   about: 'About me',
   projects: 'Projects',
 } as const
+
+const SECTION_PATHS = { about: '/about/', projects: '/' } as const
 
 type SectionBallKind = keyof typeof SECTION_BALLS
 type BallKind = 'github' | 'story' | 'x' | 'email' | SectionBallKind
@@ -51,10 +53,8 @@ const BLUE_HOUR: Palette = { name: 'Blue Hour', background: '#a9bff3', foregroun
 const PALETTES: Palette[] = [
   { name: 'Tangerine Dream', background: '#f3f3f2', foreground: '#df4500' },
   { name: 'Canopy Glow', background: '#00452f', foreground: '#ffe85a' },
-  BLUE_HOUR,
   { name: 'Midnight Voltage', background: '#111515', foreground: '#ffe85a' },
   { name: 'Solar Flare', background: '#df4500', foreground: '#f6f5f3' },
-  { name: 'Lemon Grove', background: '#ffe85a', foreground: '#00452f' },
 ]
 
 const STORY_LINES = Array.from(
@@ -159,7 +159,7 @@ const torontoTimeFormat = new Intl.DateTimeFormat('en-US', {
 })
 
 function TorontoClock() {
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState<Date>()
 
   useEffect(() => {
     let timeout: number
@@ -170,33 +170,58 @@ function TorontoClock() {
       }, 60_000 - (Date.now() % 60_000))
     }
 
+    setNow(new Date())
     scheduleUpdate()
     return () => window.clearTimeout(timeout)
   }, [])
 
-  return <time dateTime={now.toISOString()}>{torontoTimeFormat.format(now)}</time>
+  return now && (
+    <>
+      <span aria-hidden="true">·</span>
+      <time dateTime={now.toISOString()}>{torontoTimeFormat.format(now)}</time>
+    </>
+  )
 }
 
 function App() {
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  const showingAbout = pathname === '/about' || pathname === '/about/'
+  const activePanel: SectionBallKind = showingAbout ? 'about' : 'projects'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const themeMenuRef = useRef<HTMLDivElement>(null)
   const themeToggleRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
+  const focusPanelOnChangeRef = useRef(false)
   const audioControlsRef = useRef<AudioControls | null>(null)
   const soundEnabledRef = useRef(true)
   const paletteRef = useRef(PALETTES[0])
-  const activePanelRef = useRef<SectionBallKind>('projects')
+  const activePanelRef = useRef(activePanel)
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [selectedPalette, setSelectedPalette] = useState(PALETTES[0])
   const [themeMenu, setThemeMenu] = useState<'closed' | 'hover' | 'open'>('closed')
-  const [activePanel, setActivePanel] = useState<SectionBallKind>()
   const themeMenuVisible = themeMenu !== 'closed'
-  const showingAbout = activePanel === 'about'
+
+  useEffect(() => { navigateRef.current = navigate }, [navigate])
 
   useEffect(() => {
-    activePanelRef.current = activePanel ?? 'projects'
-    if (activePanel) panelRef.current?.focus({ preventScroll: true })
+    activePanelRef.current = activePanel
+    if (focusPanelOnChangeRef.current) {
+      focusPanelOnChangeRef.current = false
+      panelRef.current?.focus({ preventScroll: true })
+    }
   }, [activePanel])
+
+  const selectPanelFromLink = (event: React.MouseEvent<HTMLAnchorElement>, panel: SectionBallKind) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    if (panel === activePanel) {
+      event.preventDefault()
+      panelRef.current?.focus({ preventScroll: true })
+      return
+    }
+    focusPanelOnChangeRef.current = true
+  }
 
   useEffect(() => {
     if (!themeMenuVisible) return
@@ -951,7 +976,8 @@ function App() {
 
     const activateBall = (ball: Ball) => {
       if (isSectionBall(ball.kind)) {
-        setActivePanel(ball.kind)
+        focusPanelOnChangeRef.current = false
+        if (ball.kind !== activePanelRef.current) void navigateRef.current(SECTION_PATHS[ball.kind])
         return
       }
       const href = BALL_LINKS[ball.kind]
@@ -1089,14 +1115,17 @@ function App() {
   }, [])
 
   return (
-    <main className={showingAbout ? 'portfolio-shell portfolio-shell--about' : 'portfolio-shell'}>
+    <main
+      className={showingAbout ? 'portfolio-shell portfolio-shell--about' : 'portfolio-shell'}
+      data-theme={selectedPalette.name}
+    >
       <canvas
         ref={canvasRef}
         className="physics-stage"
         aria-label="Interactive portfolio playground. Tap About me or Projects to switch sections, or drag and throw any ball."
       >
-        <button type="button" aria-pressed={!showingAbout} onClick={() => setActivePanel('projects')}>{SECTION_BALLS.projects}</button>
-        <button type="button" aria-pressed={showingAbout} onClick={() => setActivePanel('about')}>{SECTION_BALLS.about}</button>
+        <Link to={SECTION_PATHS.projects} aria-current={!showingAbout ? 'page' : undefined} onClick={(event) => selectPanelFromLink(event, 'projects')}>{SECTION_BALLS.projects}</Link>
+        <Link to={SECTION_PATHS.about} aria-current={showingAbout ? 'page' : undefined} onClick={(event) => selectPanelFromLink(event, 'about')}>{SECTION_BALLS.about}</Link>
       </canvas>
       <header className="site-header">
         <div className="site-intro">
@@ -1179,13 +1208,14 @@ function App() {
       <section
         className={`selected-work${showingAbout ? ' selected-work--about' : ''}`}
         aria-label={showingAbout ? SECTION_BALLS.about : SECTION_BALLS.projects}
+        data-active-panel={key === 'default' ? undefined : activePanel}
         ref={panelRef}
         tabIndex={-1}
       >
         {showingAbout && <h2 className="work-heading">About me</h2>}
         {showingAbout ? (
           <div className="about-copy">
-            <p>I’m Amar, a designer and engineer based in Toronto. I work across frontend development, design, and forward-deployed engineering, and I’m currently at Fintelics.</p>
+            <p>I’m Amarpreet Singh, a frontend engineer and designer based in Toronto, Ontario, Canada. I currently work at Fintelics. My work spans design engineering, building design systems and web apps, and integrating AI into development workflows. I also review code and mentor other developers.</p>
             <p>I like building tools around how people actually work. I’m especially interested in the space between figuring out what someone needs and making an interface that feels natural to use.</p>
             <p>Outside of work, I build side projects and experiment with different AI tools. I’m figuring out which parts of frontend development I can automate and how AI can make interfaces easier to use. I’m also moving toward a forward-deployed engineering role, where I can work directly with customers and build around the problems they face.</p>
           </div>
@@ -1213,8 +1243,7 @@ function App() {
         </div>}
       </section>
       <footer className="site-footer">
-        <span>Toronto, Canada</span>
-        <span aria-hidden="true">·</span>
+        <span>Toronto, Ontario, Canada</span>
         <TorontoClock />
       </footer>
     </main>

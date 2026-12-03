@@ -44,18 +44,6 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
   const { intro, sections } = splitSections(markdown)
 
   useEffect(() => {
-    const previousTitle = document.title
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-    const previousDescription = description?.content
-    document.title = `${project.name} — ${title}`
-    if (description) description.content = summary
-    return () => {
-      document.title = previousTitle
-      if (description && previousDescription !== undefined) description.content = previousDescription
-    }
-  }, [project.name, title, summary])
-
-  useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
   }, [hash])
 

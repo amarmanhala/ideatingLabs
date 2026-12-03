@@ -1,20 +1,17 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { createRoot, hydrateRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
 import './index.css'
-import App from './App.tsx'
-import ProjectCaseStudy from './ProjectCaseStudy.tsx'
-import { projects } from './projects'
+import PortfolioRoutes from './PortfolioRoutes'
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!
+const app = (
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<App />} />
-        {projects.map((project) => (
-          <Route key={project.path} path={project.path} element={<ProjectCaseStudy project={project} />} />
-        ))}
-      </Routes>
+      <PortfolioRoutes />
     </BrowserRouter>
-  </StrictMode>,
+  </StrictMode>
 )
+
+if (root.hasChildNodes()) hydrateRoot(root, app)
+else createRoot(root).render(app)

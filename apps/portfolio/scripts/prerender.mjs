@@ -1,0 +1,37 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { pagePaths, renderPage, siteOrigin } from '../dist-ssr/prerender.js'
+
+const outDir = fileURLToPath(new URL('../dist/', import.meta.url))
+const template = await readFile(join(outDir, 'index.html'), 'utf8')
+const headMarker = '<!--portfolio-head-->'
+const emptyRoot = '<div id="root"></div>'
+
+if (!template.includes(headMarker) || !template.includes(emptyRoot)) {
+  throw new Error('The built index is missing its prerender markers.')
+}
+
+for (const path of pagePaths) {
+  const rendered = renderPage(path)
+  const rootStart = rendered.indexOf('<div id="root">')
+  if (rootStart === -1) throw new Error(`No rendered root for ${path}`)
+
+  const html = template
+    .replace(headMarker, () => rendered.slice(0, rootStart))
+    .replace(emptyRoot, () => rendered.slice(rootStart))
+  const target = join(outDir, path, 'index.html')
+  await mkdir(dirname(target), { recursive: true })
+  await writeFile(target, html)
+}
+
+const urls = pagePaths
+  .map((path) => `  <url><loc>${new URL(path, siteOrigin).href}</loc></url>`)
+  .join('\n')
+
+await writeFile(join(outDir, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+)
+await writeFile(join(outDir, 'robots.txt'),
+  `User-agent: *\nAllow: /\n\nSitemap: ${siteOrigin}/sitemap.xml\n`,
+)
