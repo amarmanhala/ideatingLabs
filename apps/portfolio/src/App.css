@@ -199,7 +199,14 @@
   line-height: 1.2;
 }
 
-.kinapp-phone-link {
+.project-list {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.project-phone-link {
   position: relative;
   z-index: 2;
   display: block;
@@ -210,10 +217,10 @@
 
 @media (max-width: 600px) and (orientation: portrait) {
   .selected-work { margin-bottom: clamp(7rem, 25svh, 12rem); }
-  .kinapp-phone-link { width: clamp(5rem, 20svh, 8rem); }
+  .project-phone-link { width: clamp(5rem, 20svh, 8rem); }
 }
 
-.kinapp-phone {
+.project-phone {
   position: relative;
   padding: 5px;
   border: 1px solid #787d83;
@@ -222,8 +229,8 @@
   box-shadow: 0 10px 24px rgb(12 20 30 / 20%), inset 0 0 0 2px #d4d9dd;
 }
 
-.kinapp-phone::before,
-.kinapp-phone::after {
+.project-phone::before,
+.project-phone::after {
   position: absolute;
   top: 24%;
   width: 2px;
@@ -233,10 +240,10 @@
   content: '';
 }
 
-.kinapp-phone::before { left: -3px; }
-.kinapp-phone::after { right: -3px; }
+.project-phone::before { left: -3px; }
+.project-phone::after { right: -3px; }
 
-.kinapp-phone-display {
+.project-phone-display {
   position: relative;
   aspect-ratio: 1260 / 2736;
   overflow: hidden;
@@ -245,26 +252,26 @@
   box-shadow: 0 0 0 2px #111418;
 }
 
-.kinapp-phone-wallpaper { position: relative; }
+.project-phone-wallpaper { position: relative; }
 
-.kinapp-phone-wallpaper img {
+.project-phone-wallpaper img {
   display: block;
   width: 100%;
   height: auto;
 }
 
 /* Extend the blurred lower wallpaper into the taller display. */
-.kinapp-phone-wallpaper::after {
+.project-phone-wallpaper::after {
   position: absolute;
   inset: 88% 0 auto;
   height: 35%;
-  background: url('./assets/kinapp-phone-screen.webp') center bottom / 100% auto no-repeat;
+  background: var(--project-screen) center bottom / 100% auto no-repeat;
   mask-image: linear-gradient(to top, transparent, black 30%);
   transform: scaleY(-1);
   content: '';
 }
 
-.kinapp-phone-island {
+.project-phone-island {
   position: absolute;
   top: 2.65%;
   left: 50%;
@@ -275,30 +282,10 @@
   transform: translateX(-50%);
 }
 
-.kinapp-phone-link:focus-visible {
+.project-phone-link:focus-visible {
   outline: 2px solid #111515;
   outline-offset: 2px;
   box-shadow: 0 0 0 6px white;
-}
-
-.case-study {
-  height: 100svh;
-  overflow-y: auto;
-  padding: clamp(20px, 3vw, 44px);
-}
-
-.case-study a { color: inherit; }
-
-.case-study-header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: clamp(2rem, 6vw, 5rem);
-}
-
-.case-study-header h1 {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 4rem);
 }
 
 .site-controls {

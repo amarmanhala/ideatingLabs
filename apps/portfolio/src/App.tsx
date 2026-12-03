@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
-import kinAppPhoneScreen from './assets/kinapp-phone-screen.webp'
+import { projects } from './projects'
 import './App.css'
 
 type Point = { x: number; y: number }
@@ -1258,20 +1258,28 @@ function App() {
       </header>
       <section className="selected-work" aria-labelledby="selected-work-heading">
         <h2 className="work-heading" id="selected-work-heading">Selected work</h2>
-        <Link
-          className="kinapp-phone-link"
-          to="/work/kinapp"
-          aria-label="KinApp iOS app case study"
-        >
-          <div className="kinapp-phone" aria-hidden="true">
-            <div className="kinapp-phone-display">
-              <div className="kinapp-phone-wallpaper">
-                <img src={kinAppPhoneScreen} alt="" width="560" height="995" />
+        <div className="project-list">
+          {projects.map((project) => (
+            <Link
+              key={project.path}
+              className="project-phone-link"
+              to={project.path}
+              aria-label={`${project.name} ${project.type} case study`}
+            >
+              <div className="project-phone" aria-hidden="true">
+                <div className="project-phone-display">
+                  <div
+                    className="project-phone-wallpaper"
+                    style={{ '--project-screen': `url("${project.screen.src}")` } as CSSProperties}
+                  >
+                    <img {...project.screen} alt="" />
+                  </div>
+                  <span className="project-phone-island" />
+                </div>
               </div>
-              <span className="kinapp-phone-island" />
-            </div>
-          </div>
-        </Link>
+            </Link>
+          ))}
+        </div>
       </section>
       <footer className="site-footer">
         <span>Toronto, Canada</span>
