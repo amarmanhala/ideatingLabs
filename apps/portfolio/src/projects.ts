@@ -7,6 +7,7 @@ export type CaseStudyScreen = { src: string; alt: string }
 export type Project = {
   name: string
   type: string
+  platform: string
   path: `/work/${string}`
   icon: string
   screen: { src: string; width: number; height: number }
@@ -22,6 +23,7 @@ export const projects: readonly Project[] = [
   {
     name: 'KinApp',
     type: 'iOS App',
+    platform: 'iOS Mobile',
     path: '/work/kinapp',
     icon: kinAppIcon,
     screen: { src: kinAppPhoneScreen, width: 560, height: 995 },
