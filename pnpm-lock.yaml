@@ -166,6 +166,12 @@ importers:
 
   .: {}
 
+  apps/kinapp:
+    devDependencies:
+      vite:
+        specifier: ^8.3.6
+        version: 8.3.8(@types/node@24.19.2)
+
   apps/portfolio:
     dependencies:
       markdown-to-jsx:

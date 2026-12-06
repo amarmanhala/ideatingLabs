@@ -4,7 +4,9 @@
 
 Run `npm run build` from this app directory and publish `dist/`. The build renders the homepage, About page, and project case studies as HTML and generates `robots.txt` and `sitemap.xml` in the same directory. Serve the generated directory index files for direct page requests.
 
-The canonical origin defaults to `https://www.amarpreet.xyz`. Set `VITE_SITE_URL` at build time if the production domain changes. After deployment, submit `/sitemap.xml` in Google Search Console to help Google discover the pages.
+The canonical origin defaults to `https://amarpreet.ca`. Set `VITE_SITE_URL` at build time if the production domain changes. After deployment, submit `/sitemap.xml` in Google Search Console to help Google discover the pages.
+
+The build also generates `/llms.txt`, `/.well-known/ard.json`, and the legacy `/.well-known/ai-catalog.json` for Lighthouse 13.5. Serve these files directly from `dist/` before any fallback rewrite to `index.html`. The Markdown file links to public portfolio pages. The catalog has no service entries because the portfolio does not expose agent or MCP services.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

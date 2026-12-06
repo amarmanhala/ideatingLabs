@@ -1,6 +1,6 @@
 import { projects } from './projects'
 
-export const siteOrigin = new URL(import.meta.env.VITE_SITE_URL || 'https://www.amarpreet.xyz').origin
+export const siteOrigin = new URL(import.meta.env.VITE_SITE_URL || 'https://amarpreet.ca').origin
 export const pagePaths = ['/', '/about/', ...projects.map(({ path }) => path)]
 
 const name = 'Amarpreet Singh'

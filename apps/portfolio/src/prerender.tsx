@@ -3,6 +3,7 @@ import { StaticRouter } from 'react-router'
 import PortfolioRoutes, { loadProjectCaseStudy } from './PortfolioRoutes'
 
 export { pagePaths, siteOrigin } from './PageMetadata'
+export { projects } from './projects'
 
 const { default: ProjectCaseStudy } = await loadProjectCaseStudy()
 
