@@ -47,7 +47,7 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
   const scrollRef = useRef<HTMLElement>(null)
   const [activeSection, setActiveSection] = useState<string>()
   const { hash } = useLocation()
-  const { title, summary, articleFile, sectionScreens } = project.caseStudy
+  const { title, summary, articleFile, downloadLink, sectionScreens } = project.caseStudy
   const markdown = articles[`./case-studies/${articleFile}`]
   const { intro, sections } = splitSections(markdown)
 
@@ -92,10 +92,11 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
       <div className="case-study-shell">
         <div className="case-study-topbar">
           <TextLink as={Link} className="case-study-back" to="/" underline={false}>← Back to portfolio</TextLink>
-          <img src={project.icon} alt={`${project.name} app icon`} width="44" height="44" />
+          {downloadLink && <TextLink className="case-study-download" href={downloadLink.href}>{downloadLink.label}</TextLink>}
         </div>
         <article>
           <header className="case-study-hero">
+            <img className="case-study-app-icon" src={project.icon} alt={`${project.name} app icon`} width="44" height="44" />
             <span className="case-study-type-label">{project.type}</span>
             <h1>{title}</h1>
             <p>{summary}</p>

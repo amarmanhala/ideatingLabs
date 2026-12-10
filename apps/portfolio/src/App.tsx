@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@openai/apps-sdk-ui/components/Button'
-import { TextLink } from '@openai/apps-sdk-ui/components/TextLink'
 import { projects } from './projects'
 import './App.css'
 
 type Point = { x: number; y: number }
 const SECTION_BALLS = {
   about: 'About me',
-  projects: 'Projects',
+  things: 'Things',
 } as const
 
-const SECTION_PATHS = { about: '/about/', projects: '/' } as const
+const SECTION_PATHS = { about: '/about/', things: '/things/' } as const
 
 type SectionBallKind = keyof typeof SECTION_BALLS
 type BallKind = 'github' | 'story' | 'x' | 'email' | SectionBallKind
@@ -51,12 +50,11 @@ const BALL_LABELS: Partial<Record<BallKind, string>> = {
 }
 
 const BLUE_HOUR: Palette = { name: 'Blue Hour', background: '#a9bff3', foreground: '#111515' }
+const LIGHT_PALETTE: Palette = { name: 'Light', background: '#ffffff', foreground: '#0285ff' }
 
 const PALETTES: Palette[] = [
-  { name: 'Tangerine Dream', background: '#f3f3f2', foreground: '#df4500' },
-  { name: 'Canopy Glow', background: '#00452f', foreground: '#ffe85a' },
+  LIGHT_PALETTE,
   { name: 'Midnight Voltage', background: '#111515', foreground: '#ffe85a' },
-  { name: 'Solar Flare', background: '#df4500', foreground: '#f6f5f3' },
 ]
 
 const STORY_LINES = Array.from(
@@ -78,7 +76,7 @@ const GITHUB_ICON_POSITIONS = [
 const isSocialGlobe = (kind: BallKind) =>
   kind === 'github' || kind === 'x' || kind === 'email'
 const isSectionBall = (kind: BallKind): kind is SectionBallKind =>
-  kind === 'about' || kind === 'projects'
+  Object.hasOwn(SECTION_BALLS, kind)
 
 const SOCIAL_BALL_SIZE_SCALE = 0.6
 const STORY_BALL_SIZE_SCALE = 0.675
@@ -158,11 +156,9 @@ function App() {
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   const showingAbout = pathname === '/about' || pathname === '/about/'
-  const activePanel: SectionBallKind = showingAbout ? 'about' : 'projects'
+  const activePanel = showingAbout ? 'about' : 'projects'
   const shellRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const themeMenuRef = useRef<HTMLDivElement>(null)
-  const themeToggleRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const focusPanelOnChangeRef = useRef(false)
   const audioControlsRef = useRef<AudioControls | null>(null)
@@ -171,8 +167,6 @@ function App() {
   const activePanelRef = useRef(activePanel)
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [selectedPalette, setSelectedPalette] = useState(PALETTES[0])
-  const [themeMenu, setThemeMenu] = useState<'closed' | 'hover' | 'open'>('closed')
-  const themeMenuVisible = themeMenu !== 'closed'
 
   useEffect(() => { navigateRef.current = navigate }, [navigate])
 
@@ -190,7 +184,7 @@ function App() {
     const clearSelectionOnOutsidePress = (event: PointerEvent) => {
       if (event.button !== 0 || !shell.hasAttribute('data-selecting')) return
       if (event.target instanceof Element &&
-        event.target.closest('.site-intro h1, .site-intro p, .work-heading, .about-copy, .project-phone-label')) return
+        event.target.closest('.site-intro h1, .site-intro p, .work-heading, .about-copy, .project-label')) return
       document.getSelection()?.removeAllRanges()
     }
 
@@ -211,7 +205,7 @@ function App() {
     }
   }, [activePanel])
 
-  const selectPanelFromLink = (event: React.MouseEvent<HTMLAnchorElement>, panel: SectionBallKind) => {
+  const selectPanelFromLink = (event: React.MouseEvent<HTMLAnchorElement>, panel: typeof activePanel) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
     if (panel === activePanel) {
       event.preventDefault()
@@ -220,28 +214,6 @@ function App() {
     }
     focusPanelOnChangeRef.current = true
   }
-
-  useEffect(() => {
-    if (!themeMenuVisible) return
-
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      if (event.target instanceof Node && !themeMenuRef.current?.contains(event.target)) {
-        setThemeMenu('closed')
-      }
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (themeMenuRef.current?.contains(document.activeElement)) themeToggleRef.current?.focus()
-      setThemeMenu('closed')
-    }
-
-    document.addEventListener('pointerdown', closeOnOutsidePress)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePress)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [themeMenuVisible])
 
   const selectPalette = (palette: Palette) => {
     paletteRef.current = palette
@@ -321,6 +293,7 @@ function App() {
       const sectionRadius = large * 0.58
       const sectionX = width - inset - sectionRadius
       const sectionCenterY = Math.min(height / 2, floor - 2 * sectionRadius - gap)
+      const sectionOffset = sectionRadius + gap / 2
 
       balls = [
         {
@@ -345,10 +318,13 @@ function App() {
           kind: 'email', x: emailX, y: floor - small, vx: 0, vy: 0,
           radius: small, mass: small * small, rotationX: 0, rotationY: 0,
         },
-        ...(['projects', 'about'] as const).map((kind, index) => ({
+        ...([
+          { kind: 'about', x: sectionX, y: sectionCenterY + sectionOffset },
+          { kind: 'things', x: sectionX - 2 * sectionOffset, y: sectionCenterY },
+        ] as const).map(({ kind, x, y }) => ({
           kind,
-          x: sectionX,
-          y: sectionCenterY + (index === 0 ? -1 : 1) * (sectionRadius + gap / 2),
+          x,
+          y,
           vx: 0, vy: 0,
           radius: sectionRadius, mass: sectionRadius * sectionRadius,
           rotationX: 0, rotationY: 0,
@@ -573,11 +549,12 @@ function App() {
       const section = isSectionBall(ball.kind) ? SECTION_BALLS[ball.kind] : undefined
       const isStoryBall = ball.kind === 'story'
       const isSelected = ball.kind === activePanelRef.current
-      const baseColor = isSelected ? BLUE_HOUR.foreground : isStoryBall ? background : foreground
+      const isLightTheme = background === LIGHT_PALETTE.background
+      const baseColor = isLightTheme ? foreground : isSelected ? BLUE_HOUR.foreground : isStoryBall ? background : foreground
       const shading = getBallShading(ball, baseColor)
       context.fillStyle = shading.surface
       context.fillRect(-radius, -radius, radius * 2, radius * 2)
-      context.fillStyle = isStoryBall ? foreground : background
+      context.fillStyle = background
       context.textAlign = 'center'
       context.textBaseline = 'middle'
 
@@ -662,11 +639,11 @@ function App() {
         })
         context.globalAlpha = 1
       } else if (section) {
-        if (isSelected) context.fillStyle = BLUE_HOUR.background
+        if (isSelected && !isLightTheme) context.fillStyle = BLUE_HOUR.background
         context.font = `700 ${radius * 0.3}px Inter, sans-serif`
         context.fillText(section, 0, 0, radius * 1.75)
       } else {
-        context.fillStyle = foreground
+        context.fillStyle = isLightTheme ? background : foreground
         STORY_LINES.forEach((line, index) => {
           const latitudeStep = Math.PI / (STORY_LINES.length + 1.4)
           const latitude = (index - (STORY_LINES.length - 1) / 2) * latitudeStep
@@ -740,11 +717,11 @@ function App() {
       context.fillRect(-radius, -radius, radius * 2, radius * 2)
       context.fillStyle = shading.shine
       context.fillRect(-radius, -radius, radius * 2, radius * 2)
-      if (isSelected && ball.kind === 'projects' && background === BLUE_HOUR.foreground) {
+      if (isSelected && isLightTheme) {
         context.beginPath()
         context.arc(0, 0, radius - 0.75, 0, Math.PI * 2)
         context.lineWidth = 1.5
-        context.strokeStyle = BLUE_HOUR.background
+        context.strokeStyle = BLUE_HOUR.foreground
         context.stroke()
       }
       context.restore()
@@ -785,7 +762,7 @@ function App() {
         tooltipHeight * 0.5,
       )
       context.fill()
-      context.fillStyle = background
+      context.fillStyle = background === LIGHT_PALETTE.background ? BLUE_HOUR.foreground : background
       context.fillText(label, tooltipX, tooltipY + 0.5)
       context.restore()
     }
@@ -1163,18 +1140,18 @@ function App() {
       <canvas
         ref={canvasRef}
         className="physics-stage"
-        aria-label="Interactive portfolio playground. Tap About me or Projects to switch sections, or drag and throw any ball."
+        aria-label="Interactive portfolio playground. Tap About me or Things to navigate, or drag and throw any ball."
       >
-        <Link to={SECTION_PATHS.projects} aria-current={!showingAbout ? 'page' : undefined} onClick={(event) => selectPanelFromLink(event, 'projects')}>{SECTION_BALLS.projects}</Link>
         <Link to={SECTION_PATHS.about} aria-current={showingAbout ? 'page' : undefined} onClick={(event) => selectPanelFromLink(event, 'about')}>{SECTION_BALLS.about}</Link>
+        <Link to={SECTION_PATHS.things}>{SECTION_BALLS.things}</Link>
       </canvas>
       <header className="site-header">
         <div className="site-intro">
           <h1>Hi, I’m Amar <span className="name-pronunciation">(uh-MAR)</span></h1>
-          <p>Frontend, Design &amp; Forward Deployed Engineer</p>
+          <p>Frontend, Design Engineer from Toronto, Canada</p>
+          <p>Currently at Fintelics.</p>
         </div>
         <div className="site-controls">
-          <TextLink as={Link} className="site-things-link" to="/things/" underline={false}>Things</TextLink>
           <Button color="secondary" variant="ghost" uniform
             type="button"
             className="sound-toggle"
@@ -1197,89 +1174,54 @@ function App() {
               </svg>
             )}
           </Button>
-          <div
-            className="theme-menu"
-            ref={themeMenuRef}
-            onPointerEnter={(event) => {
-              if (event.pointerType === 'mouse') {
-                setThemeMenu((current) => current === 'closed' ? 'hover' : current)
-              }
-            }}
-            onPointerLeave={(event) => {
-              if (!event.currentTarget.contains(document.activeElement)) {
-                setThemeMenu((current) => current === 'hover' ? 'closed' : current)
-              }
-            }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setThemeMenu('closed')
-            }}
-          >
-            <Button color="secondary" variant="ghost"
-              ref={themeToggleRef}
-              className="theme-toggle"
-              type="button"
-              aria-expanded={themeMenuVisible}
-              aria-controls="theme-picker"
-              onClick={() => setThemeMenu((current) => current === 'open' ? 'closed' : 'open')}
-            >
-              Themes
-            </Button>
-            <div id="theme-picker" className="theme-picker" role="group" aria-label="Color theme" inert={!themeMenuVisible}>
-              {PALETTES.map((palette, index) => (
-                <Button color="secondary" variant="ghost" uniform
-                  key={palette.name}
-                  type="button"
-                  className="theme-button"
-                  style={{ '--swatch-index': index } as CSSProperties}
-                  aria-label={palette.name}
-                  aria-pressed={palette === selectedPalette}
-                  onClick={() => selectPalette(palette)}
-                >
-                  <span
-                    className="theme-swatch"
-                    aria-hidden="true"
-                    style={{ background: `linear-gradient(135deg, ${palette.foreground} 50%, ${palette.background} 50%)` }}
-                  />
-                  <span className="theme-name" aria-hidden="true">{palette.name}</span>
-                </Button>
-              ))}
-            </div>
+          <div className="theme-options" role="group" aria-label="Color theme">
+            {PALETTES.map((palette) => (
+              <Button color="secondary" variant="ghost" uniform
+                key={palette.name}
+                type="button"
+                className="theme-button"
+                aria-label={palette.name}
+                aria-pressed={palette === selectedPalette}
+                onClick={() => selectPalette(palette)}
+              >
+                <span
+                  className="theme-swatch"
+                  aria-hidden="true"
+                  style={{ background: `linear-gradient(135deg, ${palette.foreground} 50%, ${palette.background} 50%)` }}
+                />
+                <span className="theme-name" aria-hidden="true">{palette.name}</span>
+              </Button>
+            ))}
           </div>
         </div>
       </header>
       <section
-        className={`selected-work${showingAbout ? ' selected-work--about' : ''}`}
-        aria-label={showingAbout ? SECTION_BALLS.about : SECTION_BALLS.projects}
+        className="selected-work"
+        aria-labelledby="portfolio-panel-heading"
         data-active-panel={key === 'default' ? undefined : activePanel}
         ref={panelRef}
         tabIndex={-1}
       >
-        {showingAbout && <h2 className="work-heading">About me</h2>}
+        <h2 className="work-heading" id="portfolio-panel-heading">{showingAbout ? SECTION_BALLS.about : 'Side Projects'}</h2>
         {showingAbout ? (
           <div className="about-copy">
             <p>I’m Amarpreet Singh, a frontend engineer and designer based in Toronto, Ontario, Canada. I currently work at Fintelics. My work spans design engineering, building design systems and web apps, and integrating AI into development workflows. I also review code and mentor other developers.</p>
             <p>I like building tools around how people actually work. I’m especially interested in the space between figuring out what someone needs and making an interface that feels natural to use.</p>
             <p>Outside of work, I build side projects and experiment with different AI tools. I’m figuring out which parts of frontend development I can automate and how AI can make interfaces easier to use. I’m also moving toward a forward-deployed engineering role, where I can work directly with customers and build around the problems they face.</p>
+            <Link className="about-back" to="/" onClick={(event) => selectPanelFromLink(event, 'projects')}>← Side Projects</Link>
           </div>
         ) : <div className="project-list">
           {projects.map((project) => (
             <Link
               key={project.path}
-              className="project-phone-link"
+              className="project-link"
               to={project.path}
             >
-              <div className="project-phone" aria-hidden="true">
-                <div className="project-phone-display">
-                  <div
-                    className="project-phone-wallpaper"
-                    style={{ '--project-screen': `url("${project.screen.src}")` } as CSSProperties}
-                  >
-                    <img {...project.screen} alt="" fetchPriority="high" />
-                  </div>
-                  <span className="project-phone-island" />
-                </div>
-              </div>
-              <span className="project-phone-label">{project.name} - {project.platform}</span>
+              <img className="project-icon" src={project.icon} alt="" width="48" height="48" />
+              <span className="project-label">
+                <span className="project-title">{project.workTitle}</span>
+                <span className="project-type">{project.type}</span>
+              </span>
             </Link>
           ))}
         </div>}

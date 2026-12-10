@@ -1,19 +1,18 @@
 import kinAppIcon from './assets/kinapp-icon.png'
-import kinAppPhoneScreen from './assets/kinapp-phone-screen.webp'
 
 export type CaseStudyScreen = { src: string; alt: string }
 
 export type Project = {
   name: string
   type: string
-  platform: string
+  workTitle: string
   path: `/work/${string}`
   icon: string
-  screen: { src: string; width: number; height: number }
   caseStudy: {
     title: string
     summary: string
     articleFile: string
+    downloadLink?: { label: string; href: string }
     sectionScreens?: Partial<Record<string, CaseStudyScreen[]>>
   }
 }
@@ -22,14 +21,14 @@ export const projects: readonly Project[] = [
   {
     name: 'KinApp',
     type: 'iOS App',
-    platform: 'iOS Mobile',
+    workTitle: 'Hometown Reminders',
     path: '/work/kinapp/',
     icon: kinAppIcon,
-    screen: { src: kinAppPhoneScreen, width: 560, height: 995 },
     caseStudy: {
       title: 'A clock for the city you call home',
       summary: 'Designing and building KinApp, an iPhone clock and reminder app for people whose lives span time zones.',
       articleFile: 'kinapp.md',
+      downloadLink: { label: 'Download Kinapp', href: 'https://kinapp.amarpreet.ca/' },
       sectionScreens: {
         screens: [
           { src: '/case-studies/kinapp/screen-2145.webp', alt: 'KinApp launch screen' },
