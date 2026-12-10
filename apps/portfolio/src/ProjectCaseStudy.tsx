@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'markdown-to-jsx'
 import { Link, useLocation } from 'react-router'
+import { TextLink } from '@openai/apps-sdk-ui/components/TextLink'
 import CaseStudyScreens from './CaseStudyScreens'
 import type { CaseStudyScreen, Project } from './projects'
 import './ProjectCaseStudy.css'
@@ -90,7 +91,7 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
     <main className="case-study" ref={scrollRef}>
       <div className="case-study-shell">
         <div className="case-study-topbar">
-          <Link className="case-study-back" to="/">← Back to portfolio</Link>
+          <TextLink as={Link} className="case-study-back" to="/" underline={false}>← Back to portfolio</TextLink>
           <img src={project.icon} alt={`${project.name} app icon`} width="44" height="44" />
         </div>
         <article>
@@ -107,7 +108,7 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
                   const id = sectionId(heading)
                   return (
                     <li key={id}>
-                      <a href={`#${id}`} aria-current={activeSection === id ? 'location' : undefined}>{heading}</a>
+                      <TextLink href={`#${id}`} underline={false} aria-current={activeSection === id ? 'location' : undefined}>{heading}</TextLink>
                     </li>
                   )
                 })}
@@ -127,7 +128,7 @@ export default function ProjectCaseStudy({ project }: { project: Project }) {
                 )
               })}
               <footer className="case-study-end">
-                <Link to="/">← Back to selected work</Link>
+                <TextLink as={Link} to="/">← Back to selected work</TextLink>
               </footer>
             </div>
           </div>

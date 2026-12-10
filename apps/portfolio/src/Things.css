@@ -1,0 +1,66 @@
+.things-page {
+  height: 100svh;
+  overflow-y: auto;
+  background: #f9f8f5;
+  color: #191b22;
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 5vw, 5rem) 3rem;
+}
+
+.things-shell { max-width: 69rem; margin-inline: auto; }
+.things-page a { color: inherit; text-underline-offset: 0.2em; }
+.things-page :is(a, button):focus-visible { outline: 2px solid #a32e08; outline-offset: 4px; }
+.things-back { font-size: 0.875rem; text-decoration: none; }
+.things-back:hover { text-decoration: underline; }
+
+.things-page h1 {
+  margin: clamp(2rem, 5vw, 4rem) 0 0;
+  font: 400 clamp(4.25rem, 10vw, 8rem) / 0.95 Georgia, serif;
+  letter-spacing: -0.07em;
+}
+
+.things-page h1 span { color: #a32e08; }
+.things-intro { margin: 1rem 0 0; color: #595453; line-height: 1.5; }
+
+.things-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.75rem 0 1.25rem;
+}
+
+.things-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.things-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem clamp(0.75rem, 2vw, 1.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.things-image {
+  display: grid;
+  aspect-ratio: 1.55;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: #eee9e2;
+}
+
+.things-image[data-category='Gear'] { background: #efe0d5; }
+.things-image[data-category='AI'] { background: #e5e8e3; }
+.things-image img { width: min(55%, 8rem); height: auto; object-fit: contain; }
+.things-grid h2 { margin: 0.7rem 0 0; font-size: 1rem; font-weight: 650; }
+.things-grid p { margin: 0.3rem 0 0; color: #595453; font-size: 0.875rem; line-height: 1.5; }
+.things-footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #d9d4ce; font-size: 0.875rem; }
+
+@media (max-width: 640px) {
+  .things-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

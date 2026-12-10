@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { Button } from '@openai/apps-sdk-ui/components/Button'
+import { TextLink } from '@openai/apps-sdk-ui/components/TextLink'
 import { projects } from './projects'
 import './App.css'
 
@@ -1172,7 +1174,8 @@ function App() {
           <p>Frontend, Design &amp; Forward Deployed Engineer</p>
         </div>
         <div className="site-controls">
-          <button
+          <TextLink as={Link} className="site-things-link" to="/things/" underline={false}>Things</TextLink>
+          <Button color="secondary" variant="ghost" uniform
             type="button"
             className="sound-toggle"
             onClick={toggleSound}
@@ -1193,7 +1196,7 @@ function App() {
                 <path d="m16 9 6 6" />
               </svg>
             )}
-          </button>
+          </Button>
           <div
             className="theme-menu"
             ref={themeMenuRef}
@@ -1211,7 +1214,7 @@ function App() {
               if (!event.currentTarget.contains(event.relatedTarget)) setThemeMenu('closed')
             }}
           >
-            <button
+            <Button color="secondary" variant="ghost"
               ref={themeToggleRef}
               className="theme-toggle"
               type="button"
@@ -1220,10 +1223,10 @@ function App() {
               onClick={() => setThemeMenu((current) => current === 'open' ? 'closed' : 'open')}
             >
               Themes
-            </button>
+            </Button>
             <div id="theme-picker" className="theme-picker" role="group" aria-label="Color theme" inert={!themeMenuVisible}>
               {PALETTES.map((palette, index) => (
-                <button
+                <Button color="secondary" variant="ghost" uniform
                   key={palette.name}
                   type="button"
                   className="theme-button"
@@ -1238,7 +1241,7 @@ function App() {
                     style={{ background: `linear-gradient(135deg, ${palette.foreground} 50%, ${palette.background} 50%)` }}
                   />
                   <span className="theme-name" aria-hidden="true">{palette.name}</span>
-                </button>
+                </Button>
               ))}
             </div>
           </div>

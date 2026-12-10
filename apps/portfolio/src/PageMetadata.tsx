@@ -1,7 +1,7 @@
 import { projects } from './projects'
 
 export const siteOrigin = new URL(import.meta.env.VITE_SITE_URL || 'https://amarpreet.ca').origin
-export const pagePaths = ['/', '/about/', ...projects.map(({ path }) => path)]
+export const pagePaths = ['/', '/about/', '/things/', ...projects.map(({ path }) => path)]
 
 const name = 'Amarpreet Singh'
 const profileImage = 'https://avatars.githubusercontent.com/u/46095869?s=400'
@@ -34,13 +34,14 @@ export default function PageMetadata({ pathname }: { pathname: string }) {
   const path = pathname.endsWith('/') ? pathname : `${pathname}/`
   const project = projects.find((item) => item.path === path)
   const about = path === '/about/'
+  const things = path === '/things/'
   const canonical = new URL(path, siteOrigin).href
-  const title = project
+  const title = things ? `Things | ${name}` : project
     ? `${project.name} | iOS Design & SwiftUI Case Study by ${name}`
     : about
       ? `About ${name} | Toronto Frontend Engineer & Designer`
       : `${name} | Frontend Engineer & Designer in Toronto`
-  const description = project
+  const description = things ? 'A collection of the tools and gear behind Amarpreet Singh’s projects.' : project
     ? `How ${name} designed and built KinApp, a native SwiftUI iPhone app for world clocks, time-zone reminders, widgets, and urgent alarms.`
     : about
       ? `${name} is a frontend engineer and designer in Toronto, Ontario, Canada, working across design systems, design engineering, AI workflows, code review, and mentoring.`
@@ -64,9 +65,9 @@ export default function PageMetadata({ pathname }: { pathname: string }) {
     mainEntity: person,
   } : {
     '@context': 'https://schema.org',
-    '@type': 'WebSite',
+    '@type': things ? 'CollectionPage' : 'WebSite',
     url: canonical,
-    name,
+    name: things ? title : name,
     description,
     publisher: person,
   }

@@ -3,51 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="KinApp is a hometown clock and reminder app for iPhone. See what time it is back home and set reminders in your time zone or theirs." />
-    <meta name="theme-color" content="#f8f8fc" />
-    <title>KinApp — A clock for the city you call home</title>
-    <link rel="icon" type="image/png" href="/kinapp-icon.png" />
+    <meta name="description" content="See the time back home and schedule family calls, birthdays, and everyday reminders in that local time with KinApp for iPhone." />
+    <meta name="theme-color" content="#000000" />
+    <title>KinApp — Hometown reminders</title>
+    <link rel="icon" type="image/png" sizes="1024x1024" href="/kinapp-brand-icon.png" />
     <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/ios-pill.jsx"></script>
   </head>
-  <body id="top">
-    <header class="site-header shell">
-      <a class="wordmark" href="#top">
-        <img src="/kinapp-icon.png" alt="" width="36" height="36" />
-        KinApp
-      </a>
-      <nav aria-label="Main">
-        <a href="#how-it-works">How it works</a>
-      </nav>
+  <body>
+    <header class="kinapp-brand">
+      <img src="/kinapp-brand-icon.png" alt="KinApp" width="1024" height="1024" />
     </header>
-
-    <main class="shell">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <p class="eyebrow">A world clock for iPhone</p>
-          <h1 id="hero-title">A clock for the city <span>you call home.</span></h1>
-          <p class="intro">See what time it is back home and set reminders in your time zone or theirs. Find a good moment to call, check in, or wish someone a happy birthday.</p>
-          <a class="button" href="#how-it-works">Get to know KinApp</a>
+    <main class="hero">
+      <div class="hero-copy">
+        <h1>Hometown<br />reminders</h1>
+        <div class="hero-description">
+          <p>See the time back home and schedule family calls, birthdays, celebrations, and everyday reminders in that local time.</p>
+          <p>In Toronto with family in Amritsar? Set “Call home” to repeat Sundays at 8 p.m. Amritsar time. Your iPhone alerts you when it’s 8 p.m. there.</p>
         </div>
-        <figure class="hero-visual">
-          <img src="/hometown-clock.webp" alt="KinApp shows 5:30 AM in Amritsar above a reminder to call Mom." width="800" height="1738" fetchpriority="high" />
-        </figure>
-      </section>
-
-      <section class="how-it-works" id="how-it-works" aria-labelledby="how-title">
-        <h2 id="how-title">How it works</h2>
-        <div class="details">
-          <div>
-            <h3>Choose the city you call home</h3>
-            <p>Open KinApp to see your hometown’s time at a glance. The sky changes with the time of day there.</p>
-          </div>
-          <div>
-            <h3>Set a reminder in either time zone</h3>
-            <p>Want to call at 7 PM their time? Pick 7 PM in their city and KinApp will remind you at the right time on your iPhone.</p>
-          </div>
+        <div class="download">
+          <figure class="download-qr">
+            <img src="/kinapp-ios-qr.png" alt="Scan this QR code with your iPhone to find KinApp" width="500" height="500" />
+            <figcaption id="kinapp-ios-pill"><a class="ios-pill" href="https://kinapp.amarpreet.ca">iOS</a></figcaption>
+          </figure>
+          <p class="download-note"><strong>Free at launch</strong><span>No account, in-app purchases, or public feed.</span></p>
         </div>
-      </section>
+      </div>
+      <figure class="phone" aria-label="KinApp iPhone preview">
+        <img src="/mumbai-family-reminders.png" alt="KinApp showing 9:13 a.m. in Mumbai, India, with four family reminders." width="851" height="1847" fetchpriority="high" />
+        <span class="phone-island" aria-hidden="true"></span>
+      </figure>
     </main>
-
-    <footer class="site-footer shell">KinApp</footer>
   </body>
 </html>

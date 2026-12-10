@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Button } from '@openai/apps-sdk-ui/components/Button'
 import type { CaseStudyScreen } from './projects'
 
 export default function CaseStudyScreens({ screens, label }: { screens: CaseStudyScreen[]; label: string }) {
@@ -41,8 +42,8 @@ export default function CaseStudyScreens({ screens, label }: { screens: CaseStud
         </div>
         {screens.length > 1 && (
           <div className="case-study-screen-controls">
-            <button type="button" onClick={() => showScreen(index - 1)} disabled={index === 0} aria-label="Previous screenshot">←</button>
-            <button type="button" onClick={() => showScreen(index + 1)} disabled={index === screens.length - 1} aria-label="Next screenshot">→</button>
+            <Button color="secondary" variant="outline" uniform type="button" onClick={() => showScreen(index - 1)} disabled={index === 0} aria-label="Previous screenshot">←</Button>
+            <Button color="secondary" variant="outline" uniform type="button" onClick={() => showScreen(index + 1)} disabled={index === screens.length - 1} aria-label="Next screenshot">→</Button>
           </div>
         )}
       </div>

@@ -57,6 +57,7 @@
 .site-intro,
 .sound-toggle,
 .theme-toggle,
+.site-things-link,
 .work-heading,
 .about-copy,
 .project-phone-label {
@@ -273,6 +274,20 @@
   flex-shrink: 0;
   margin-top: -0.45rem;
 }
+
+.site-things-link {
+  display: grid;
+  min-height: 2rem;
+  padding-inline: 0.35rem;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.site-things-link:hover { text-decoration: underline; }
+.site-things-link:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 
 .sound-toggle {
   position: relative;
